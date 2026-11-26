@@ -1,0 +1,101 @@
+package com.tatarana.justpencilit
+
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.tatarana.justpencilit.ui.fitoteca.FitotecaScreen
+import com.tatarana.justpencilit.ui.memo.MemoDetailScreen
+import com.tatarana.justpencilit.ui.memo.MemoDetailViewModel
+import com.tatarana.justpencilit.ui.pairing.PairingScreen
+import com.tatarana.justpencilit.ui.theme.JustPencilItTheme
+
+class MainActivity : ComponentActivity() {
+
+    /** Um pedido de "gravar agora" vindo do bloco rápido ou do atalho, ainda não atendido. */
+    private var recordRequested by mutableStateOf(false)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Barras do sistema sempre com ícones escuros: o fundo é papel creme
+        // mesmo com o celular em modo escuro.
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+
+        // Ao recriar (ex: girar a tela) o intent original continua aqui —
+        // sem esse cuidado, cada rotação começaria uma gravação nova.
+        if (savedInstanceState == null) handleIntent(intent)
+
+        setContent {
+            JustPencilItTheme {
+                AppNavHost(
+                    recordRequested = recordRequested,
+                    onRecordRequestConsumed = { recordRequested = false },
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action == ACTION_RECORD) recordRequested = true
+    }
+
+    companion object {
+        const val ACTION_RECORD = "com.tatarana.justpencilit.action.RECORD"
+    }
+}
+
+private object Routes {
+    const val FITOTECA = "fitoteca"
+    const val MEMO = "memo/{${MemoDetailViewModel.ARG_MEMO_ID}}"
+    const val PAIRING = "pareamento"
+    fun memo(id: String) = "memo/$id"
+}
+
+@Composable
+private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> Unit) {
+    val nav = rememberNavController()
+
+    // Pedido de gravar com outra tela aberta: volta pra fitoteca, que atende.
+    LaunchedEffect(recordRequested) {
+        if (recordRequested) nav.popBackStack(Routes.FITOTECA, inclusive = false)
+    }
+
+    NavHost(navController = nav, startDestination = Routes.FITOTECA) {
+        composable(Routes.FITOTECA) {
+            FitotecaScreen(
+                onOpenMemo = { nav.navigate(Routes.memo(it)) },
+                onOpenPairing = { nav.navigate(Routes.PAIRING) },
+                recordRequested = recordRequested,
+                onRecordRequestConsumed = onRecordRequestConsumed,
+            )
+        }
+        composable(
+            Routes.MEMO,
+            arguments = listOf(navArgument(MemoDetailViewModel.ARG_MEMO_ID) { type = NavType.StringType }),
+        ) {
+            MemoDetailScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.PAIRING) {
+            PairingScreen(onBack = { nav.popBackStack() })
+        }
+    }
+}

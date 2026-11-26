@@ -1,0 +1,90 @@
+package com.tatarana.justpencilit.sync
+
+import com.tatarana.justpencilit.data.AudioMemo
+import com.tatarana.justpencilit.data.SyncState
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Formato dos "pacotes" trocados com o iPad — o contrato entre os dois
+ * apps, independente do transporte (Wi-Fi local hoje, Google Drive talvez
+ * depois). Descrição completa em docs/SYNC_PROTOCOL.md: mudou aqui, muda lá.
+ *
+ * Datas em milissegundos desde 1970 (UTC). Ids são UUIDs em maiúsculas.
+ */
+const val SYNC_PROTOCOL_VERSION = 0
+const val KIND_AUDIO_MEMO = "audio_memo"
+
+val SyncJson = Json {
+    ignoreUnknownKeys = true // o iPad pode mandar campos novos antes de nós sabermos ler
+    encodeDefaults = true
+}
+
+/** Celular → iPad: o que está na caixa de entrada. */
+@Serializable
+data class InboxManifest(
+    val protocolVersion: Int = SYNC_PROTOCOL_VERSION,
+    val deviceId: String,
+    val deviceName: String,
+    val sentAt: Long,
+    val items: List<InboxItemDto>,
+)
+
+@Serializable
+data class InboxItemDto(
+    val kind: String = KIND_AUDIO_MEMO,
+    val id: String,
+    /** true = fita nova (o áudio vai junto); false = só título/etiqueta mudaram. */
+    val isNew: Boolean,
+    val title: String,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val durationMs: Long,
+    /** Nome do arquivo anexado no pacote; null quando [isNew] = false. */
+    val audioFileName: String?,
+    val coverColor: String,
+    val sectionId: String?,
+)
+
+/** iPad → celular: cópia de leitura + retorno do que o iPad processou. */
+@Serializable
+data class SnapshotDto(
+    val protocolVersion: Int,
+    val generatedAt: Long,
+    /** Só seções de cadernos NÃO protegidos, a menos que o usuário libere no iPad. */
+    val sections: List<SectionDto>,
+    val memoUpdates: List<MemoUpdateDto>,
+)
+
+@Serializable
+data class SectionDto(
+    val id: String,
+    val notebookId: String,
+    val notebookTitle: String,
+    val title: String,
+    val order: Int,
+    val notebookColor: String,
+)
+
+@Serializable
+data class MemoUpdateDto(
+    val id: String,
+    val title: String? = null,
+    val transcript: String? = null,
+    val transcriptionStatus: String,
+)
+
+fun AudioMemo.toInboxItem(): InboxItemDto {
+    val isNew = syncState == SyncState.LOCAL_ONLY
+    return InboxItemDto(
+        id = id,
+        isNew = isNew,
+        title = title,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        durationMs = durationMs,
+        audioFileName = if (isNew) audioFileName else null,
+        coverColor = coverColor.raw,
+        sectionId = sectionId,
+    )
+}

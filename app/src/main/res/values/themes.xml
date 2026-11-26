@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema de janela só pro instante antes do Compose desenhar — o visual
+         de verdade está em ui/theme/Theme.kt. -->
+    <style name="Theme.JustPencilIt" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+</resources>

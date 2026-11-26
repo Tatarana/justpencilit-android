@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atalho "Gravar ideia" ao segurar o ícone do app. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="record"
+        android:shortcutLongLabel="@string/shortcut_record_long"
+        android:shortcutShortLabel="@string/shortcut_record_short">
+        <intent
+            android:action="com.tatarana.justpencilit.action.RECORD"
+            android:targetClass="com.tatarana.justpencilit.MainActivity"
+            android:targetPackage="com.tatarana.justpencilit" />
+    </shortcut>
+</shortcuts>

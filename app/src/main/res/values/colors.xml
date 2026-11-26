@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mesmo creme de papel do iPad (PageBackground.paperColor). -->
+    <color name="paper">#FFFAF6EC</color>
+    <!-- NotebookColor.blue do iPad. -->
+    <color name="launcher_background">#FF3873D4</color>
+</resources>

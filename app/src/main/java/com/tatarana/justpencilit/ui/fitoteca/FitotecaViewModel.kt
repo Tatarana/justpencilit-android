@@ -13,6 +13,7 @@ import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -31,7 +32,9 @@ class FitotecaViewModel(
 
     val recording: StateFlow<MemoRecorder.State> = recorder.state
 
-    val isPaired: Boolean = pairing.isPaired
+    val isPaired: StateFlow<Boolean> = pairing.info
+        .map { it != null }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, pairing.isPaired)
 
     fun startRecording(): Boolean = recorder.start()
 
@@ -39,7 +42,7 @@ class FitotecaViewModel(
 
     fun discardRecording() = recorder.cancel()
 
-    /** Toda vez que a fitoteca aparece, tenta descarregar no iPad (barato se não houver iPad). */
+    /** Toda vez que a fitoteca aparece, sincroniza pelo relay (não faz nada se não houver iPad pareado). */
     fun syncInBackground() {
         viewModelScope.launch { syncManager.syncNow() }
     }

@@ -70,6 +70,7 @@ fun FitotecaScreen(
     val memos by viewModel.memos.collectAsStateWithLifecycle()
     val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
+    val isPaired by viewModel.isPaired.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -148,7 +149,7 @@ fun FitotecaScreen(
         ) {
             Column(Modifier.fillMaxSize()) {
                 SyncBanner(
-                    isPaired = viewModel.isPaired,
+                    isPaired = isPaired,
                     pending = pending,
                     onClick = onOpenPairing,
                 )
@@ -204,8 +205,8 @@ private fun SyncBanner(isPaired: Boolean, pending: Int, onClick: () -> Unit) {
     val text = when {
         !isPaired && pending > 0 ->
             "Caderneta ainda não pareada com o iPad. ${plural(pending)} guardada(s) aqui até lá."
-        !isPaired -> "Caderneta ainda não pareada com o iPad. Toque pra ver como vai funcionar."
-        pending > 0 -> "${plural(pending)} esperando o iPad — abra o JustPencilIt nele, na mesma rede."
+        !isPaired -> "Caderneta ainda não pareada com o iPad. Toque pra parear."
+        pending > 0 -> "${plural(pending)} esperando pra subir pro iPad. Vai assim que houver internet."
         else -> return
     }
     MangaPanel(

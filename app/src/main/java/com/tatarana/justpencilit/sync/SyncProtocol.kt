@@ -7,8 +7,8 @@ import kotlinx.serialization.json.Json
 
 /**
  * Formato dos "pacotes" trocados com o iPad — o contrato entre os dois
- * apps, independente do transporte (Wi-Fi local hoje, Google Drive talvez
- * depois). Descrição completa em docs/SYNC_PROTOCOL.md: mudou aqui, muda lá.
+ * apps, independente do transporte (hoje, o relay na Cloudflare). Descrição
+ * completa em docs/SYNC_PROTOCOL.md: mudou aqui, muda lá.
  *
  * Datas em milissegundos desde 1970 (UTC). Ids são UUIDs em maiúsculas.
  */

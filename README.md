@@ -18,18 +18,19 @@ ele não tenta ser um editor menor.
   (quando houver snapshot) e apagar.
 - **Status de cada fita.** Um selo mostra se a fita está "⏳ no bolso", "✓ no
   iPad" ou "✓ transcrita". A transcrição é feita **pelo iPad** e volta pela sincronização.
-- **Base da sincronização.** O protocolo está definido (`sync/` e
-  [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md)), assim como o
-  `SyncManager`, que envia a caixa de entrada e aplica o snapshot. O
-  **transporte ainda é um stub** (`NoopSyncTransport`), porque o lado do iPad
-  (servidor local e QR) ainda não existe. Por isso tudo fica marcado como
-  pendente, que é o comportamento certo quando não há iPad por perto.
+- **Sincronização pelo relay.** O celular conversa com o iPad de qualquer rede,
+  através do [justpencilit-relay](../justpencilit-relay) na Cloudflare. Tudo
+  sobe **cifrado de ponta a ponta** (`sync/relay/`), e a chave fica no Android
+  Keystore. O pareamento é pelo QR do iPad (leitor do Play Services, sem
+  permissão de câmera) ou colando o código. O protocolo está em
+  [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). **O lado do iPad ainda não
+  existe**, então por enquanto não há com quem parear.
 
 ## Roadmap
 
 | Fase | Entrega |
 |---|---|
-| **1. MVP** | Lado do iPad: servidor local, QR de pareamento, caixa de entrada. Aqui: `LanSyncTransport` e leitor de QR |
+| **1. MVP** | Lado do iPad: cifra do relay, QR de pareamento, importar a caixa de entrada, publicar o snapshot |
 | **2. Leitura** | Estante só de leitura: páginas renderizadas pelo iPad, busca offline e biometria |
 | **3. Ponte** | Foto vira página (scanner ML Kit), compartilhar de outros apps vira post-it no iPad |
 

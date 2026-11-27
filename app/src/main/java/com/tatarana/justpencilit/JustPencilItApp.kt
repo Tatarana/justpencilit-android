@@ -6,9 +6,9 @@ import com.tatarana.justpencilit.audio.MemoRecorder
 import com.tatarana.justpencilit.data.AppDatabase
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
-import com.tatarana.justpencilit.sync.NoopSyncTransport
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
+import com.tatarana.justpencilit.sync.relay.RelaySyncTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -45,8 +45,8 @@ class AppContainer(context: Context) {
     val recorder = MemoRecorder(appContext, memoRepository, audioStore, appScope)
     val pairingStore = PairingStore(appContext)
 
-    // v0: ainda sem transporte de verdade — ver docs/SYNC_PROTOCOL.md.
-    val syncManager = SyncManager(memoRepository, NoopSyncTransport, audioStore, pairingStore)
+    // Pelo relay na Cloudflare — ver docs/SYNC_PROTOCOL.md.
+    val syncManager = SyncManager(memoRepository, RelaySyncTransport(pairingStore), audioStore, pairingStore)
 }
 
 val Context.appContainer: AppContainer

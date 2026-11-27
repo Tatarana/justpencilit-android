@@ -67,4 +67,10 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+
+    // Leitor de QR do Google Play Services: a câmera roda no app do Google,
+    // então a Caderneta não precisa pedir permissão de câmera.
+    implementation(libs.play.services.code.scanner)
+
+    testImplementation(libs.junit)
 }

@@ -1,4 +1,4 @@
-# Protocolo de sincronização Caderneta ⇄ iPad — v0 (rascunho)
+# Protocolo de sincronização Caderneta ⇄ iPad — v0
 
 Contrato entre o JustPencilIt do iPad e a caderneta Android. O código do
 lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
@@ -12,8 +12,10 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
    ele mesmo gravou. Isso elimina conflitos reais de sincronização.
 2. **O processamento pesado fica no iPad.** O iPad transcreve áudio
    (SpeechAnalyzer) e faz OCR (Live Text), e os resultados voltam no snapshot.
-3. **Sem nuvem por padrão.** O transporte v1 é Wi-Fi local. O formato dos
-   pacotes não depende do transporte (pode virar Google Drive depois).
+3. **De qualquer rede, sem ninguém ler.** Os pacotes passam pelo
+   [justpencilit-relay](../../justpencilit-relay), uma caixa postal na
+   Cloudflare. Eles vão **cifrados de ponta a ponta**: o relay guarda e
+   repassa, mas não tem a chave.
 4. **Cadernos protegidos não saem do iPad**, a não ser que o usuário libere
    caderno por caderno.
 
@@ -51,6 +53,9 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
 }
 ```
 
+No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
+único item em `items` (ver "Transporte" abaixo).
+
 - `isNew: true` → o iPad cria um `AudioMemo` com esse **mesmo id**, salva o
   áudio anexado (`audioFileName`) no `AudioStore`, aplica a `FileProtection`
   e dispara a transcrição.
@@ -78,35 +83,59 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
 ```
 
 - `sections` é sempre a **lista completa** de seções visíveis. O celular substitui tudo.
-- `memoUpdates` traz só as fitas que **vieram deste celular** e mudaram desde `since`.
+- `memoUpdates` traz **todas** as fitas que vieram deste celular e que o iPad
+  ainda tem. O snapshot é sempre o estado completo, não uma diferença. (Cada
+  celular pareado tem a própria caixa no relay, então o iPad sabe de onde veio
+  cada fita.)
 - Regra por campo no celular: a transcrição é sempre a do iPad. Para o título,
   vale o do iPad, a não ser que a fita tenha edição local ainda não enviada (`DIRTY`).
 
-## Transporte v1 (a implementar): Wi-Fi local
+## Transporte: relay na Cloudflare
 
-- **Descoberta:** o iPad anuncia `_justpencilit._tcp` por Bonjour
-  (`NWListener`), e o Android encontra pelo `NsdManager`.
-- **Pareamento:** o iPad mostra um QR com `{ host, port, peerName, key }`, em
-  que `key` tem 32 bytes aleatórios. O celular guarda a chave no **Android
-  Keystore**, e o iPad no **Keychain**.
-- **Autenticação:** cada requisição leva `X-JPI-Device` e `X-JPI-Signature =
-  HMAC-SHA256(key, método + caminho + corpo + timestamp)`. O iPad rejeita
-  assinaturas inválidas e timestamps com mais de 2 minutos de diferença.
-  *(A ser revisado: avaliar TLS com chave fixada em vez de só HMAC, já que o
-  conteúdo trafega em claro na rede local.)*
-- **Endpoints:**
-  - `GET  /v0/hello` → `{ protocolVersion, peerName }`
-  - `POST /v0/inbox` → multipart: parte `manifest` (JSON) + uma parte por arquivo
-  - `GET  /v0/snapshot?since=<ms>` → `SnapshotDto`
-- **Limitação aceita:** o iOS só deixa o servidor no ar com o app aberto. A
-  sincronização acontece quando o JustPencilIt é aberto no iPad com os dois
-  na mesma rede.
-- **iPad, Info.plist:** precisa de `NSLocalNetworkUsageDescription` e de
-  `NSBonjourServices` = `_justpencilit._tcp`.
+O protocolo do relay (API, cifra, vetores de teste) está em
+`docs/PROTOCOL.md` do repositório **justpencilit-relay**. Aqui fica só o que é
+específico destes dois apps.
+
+**Pareamento**
+
+1. O iPad cria a caixa e mostra o QR:
+   `justpencilit://pair?v=1&relay=<https…>&m=<mailboxId>&k=<chave>&n=<nome do iPad>`.
+   O `n` é opcional e só serve para mostrar na tela do celular.
+2. O celular lê o QR, deriva o token, confere que a caixa existe
+   (`GET …/objects?limit=1`) e só então guarda o pareamento.
+3. A chave-mestra fica no **Keychain** no iPad. No celular, fica cifrada por
+   uma chave do **Android Keystore** (`PairingStore`).
+4. "Esquecer este iPad" no celular só apaga o pareamento local. Quem apaga a
+   caixa no relay é o iPad, ao desparear.
+
+**Chaves na caixa**
+
+| Chave | Quem escreve | Conteúdo (sempre cifrado) |
+|---|---|---|
+| `inbox/<memoId>.m4a` | celular | áudio de uma fita nova |
+| `inbox/<memoId>-<updatedAt>.json` | celular | `InboxManifest` com **um** item |
+| `snapshot/manifest` | iPad | `SnapshotDto` |
+
+- **Ordem no celular:** primeiro o `.m4a`, depois o `.json`. O `.json` é o
+  sinal de "pronto".
+- **O iPad:** lista `inbox/`, processa os `.json` em ordem de `updatedAt` e,
+  depois de importar, apaga o `.json` e, se for o caso, o `.m4a`. Um item
+  `isNew: true` cujo `.m4a` não existe é ignorado até o áudio chegar.
+- **Por que um `.json` por versão:** se o celular renomear uma fita que o iPad
+  ainda não importou, o registro original (`isNew: true`) não é sobrescrito.
+- **Snapshot:** o iPad regrava `snapshot/manifest` sempre que algo muda. O
+  celular baixa a cada sincronização e só aplica se `generatedAt` for maior que
+  o último que recebeu.
+
+**Quando o celular sincroniza:** ao abrir a fitoteca e no botão "Sincronizar
+agora". Sem internet, nada se perde: as fitas continuam pendentes.
 
 ## Pendências conhecidas do v0
 
 - **Lápides para exclusão.** Hoje, apagar uma fita no celular não apaga no iPad.
 - **Pacotes de foto** (fase 3) e **snapshot das páginas** renderizadas (fase 2).
+- **Sincronizar em segundo plano** (WorkManager), em vez de só ao abrir o app.
+- **Snapshot grande:** com as páginas (fase 2), baixar o `manifest` inteiro a
+  cada vez fica caro. Usar o `ETag` do relay para pular quando não mudou.
 - **Negociação de versão:** se `protocolVersion` for diferente, a caderneta
   deve mostrar "atualize o app" em vez de tentar sincronizar.

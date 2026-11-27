@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Falar com o relay (servidor intermediário cifrado) para sincronizar
+         com o iPad de qualquer rede. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Gravar as ideias faladas. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Manter a gravação viva com a tela apagada ou com o app em 2º plano:
@@ -24,6 +28,12 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.JustPencilIt">
+
+        <!-- Baixa o leitor de QR do Play Services junto com o app, e não na
+             primeira vez que a pessoa tenta parear. -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
 
         <activity
             android:name=".MainActivity"

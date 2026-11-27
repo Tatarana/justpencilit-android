@@ -5,6 +5,7 @@ import android.util.Log
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
 import com.tatarana.justpencilit.data.SyncState
+import com.tatarana.justpencilit.sync.relay.RelayHttpException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,6 +60,14 @@ class SyncManager(
                 pairing.lastSnapshotAt = snapshot.generatedAt
             }
             _status.value = SyncStatus.Done(pushed = pending.size, at = System.currentTimeMillis())
+        } catch (e: TransportUnavailableException) {
+            // Sem internet ou relay fora do ar: nada de errado, tenta na próxima.
+            _status.value = SyncStatus.Unreachable
+        } catch (e: RelayHttpException) {
+            Log.w("SyncManager", "Relay recusou", e)
+            _status.value = SyncStatus.Failed(
+                if (e.isPairingRevoked) "O iPad desfez o pareamento. Leia o QR de novo." else "O servidor recusou (${e.status})."
+            )
         } catch (e: Exception) {
             Log.w("SyncManager", "Sincronização falhou", e)
             _status.value = SyncStatus.Failed(e.message ?: "Erro desconhecido")

@@ -1,4 +1,4 @@
-# Protocolo de sincronização Caderneta ⇄ iPad — v0
+# Protocolo de sincronização Caderneta ⇄ iPad — v1
 
 Contrato entre o JustPencilIt do iPad e a caderneta Android. O código do
 lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
@@ -28,11 +28,29 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
 - Duração em **ms** (`durationMs`). O `AudioMemo.duration` do iPad é em segundos.
 - Áudio: AAC mono 44,1 kHz em `.m4a`, o mesmo formato que o iPad grava.
 
+## Versões
+
+`protocolVersion` vai em todo pacote. **Cada lado lê pacotes de versão menor
+ou igual à sua** e escreve sempre a sua. Diante de um pacote de versão maior,
+não lê, deixa o pacote onde está e mostra "atualize o app":
+
+- **Celular:** snapshot mais novo → "O iPad está com uma versão mais nova do
+  JustPencilIt. Atualize a Caderneta." Não aplica nada.
+- **iPad:** fita de uma Caderneta mais nova → fica na caixa de entrada, sem
+  ser importada, e o celular aparece com "Atualize o JustPencilIt" nos Ajustes.
+
+Até aqui as mudanças só acrescentaram campos opcionais, então v1 lê v0.
+
+| Versão | O que mudou |
+|---|---|
+| 0 | Primeira versão. |
+| 1 | Exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`), `device/info`, um celular por caixa com vários celulares por iPad. |
+
 ## Celular → iPad: `InboxManifest`
 
 ```json
 {
-  "protocolVersion": 0,
+  "protocolVersion": 1,
   "deviceId": "8F0C…",
   "deviceName": "Pixel 8",
   "sentAt": 1764111000000,
@@ -47,7 +65,8 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
       "durationMs": 41250,
       "audioFileName": "2B7E….m4a",
       "coverColor": "teal",
-      "sectionId": null
+      "sectionId": null,
+      "isDeleted": false
     }
   ]
 }
@@ -60,6 +79,10 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
   áudio anexado (`audioFileName`) no `AudioStore`, aplica a `FileProtection`
   e dispara a transcrição.
 - `isNew: false` → só atualiza `title` e `sectionId` (não vem áudio).
+- `isDeleted: true` (v1) → a fita foi apagada no celular: o iPad apaga a dele,
+  com o áudio e a transcrição. No celular, a fita some da tela na hora e o
+  registro só sai de vez depois que a exclusão sobe. Uma fita que nunca chegou
+  ao iPad (`LOCAL_ONLY`) é apagada só no celular, sem aviso.
 - `sectionId` aponta para um `Section.id` recebido no snapshot. Se a seção
   não existir mais, o iPad deixa a fita sem etiqueta.
 - O envio é **idempotente**: um item com id já existente e `isNew: true` não
@@ -69,7 +92,7 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
 
 ```json
 {
-  "protocolVersion": 0,
+  "protocolVersion": 1,
   "generatedAt": 1764111005000,
   "sections": [
     { "id": "…", "notebookId": "…", "notebookTitle": "Física",
@@ -78,7 +101,8 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
   "memoUpdates": [
     { "id": "2B7E…", "title": "Ideia de 25/11 às 22:50",
       "transcript": "lembrar de…", "transcriptionStatus": "done" }
-  ]
+  ],
+  "deletedMemoIds": ["7C1A…"]
 }
 ```
 
@@ -88,6 +112,10 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
   celular pareado tem a própria caixa no relay, então o iPad sabe de onde veio
   cada fita.) Uma fita que o iPad etiquetou num caderno protegido vem sem
   `title` e sem `transcript`, só com o status.
+- `deletedMemoIds` (v1) traz as fitas **deste celular** que foram apagadas no
+  iPad nos últimos 90 dias. O celular apaga a cópia dele, mesmo que tenha uma
+  edição local pendente. Lápide e não "sumiu de `memoUpdates`": uma fita que o
+  iPad ainda não importou também não está em `memoUpdates`, e não pode sumir.
 - Regra por campo no celular: a transcrição é sempre a do iPad. Para o título,
   vale o do iPad, a não ser que a fita tenha edição local ainda não enviada (`DIRTY`).
 
@@ -99,6 +127,9 @@ específico destes dois apps.
 
 **Pareamento**
 
+Cada celular tem **a própria caixa e a própria chave**. O iPad pode ter
+vários celulares pareados; desparear um não afeta os outros.
+
 1. O iPad cria a caixa e mostra o QR:
    `justpencilit://pair?v=1&relay=<https…>&m=<mailboxId>&k=<chave>&n=<nome do iPad>`.
    O `n` é opcional e só serve para mostrar na tela do celular.
@@ -106,13 +137,17 @@ específico destes dois apps.
    (`GET …/objects?limit=1`) e só então guarda o pareamento.
 3. A chave-mestra fica no **Keychain** no iPad. No celular, fica cifrada por
    uma chave do **Android Keystore** (`PairingStore`).
-4. "Esquecer este iPad" no celular só apaga o pareamento local. Quem apaga a
+4. Logo depois de parear, o celular grava `device/info` com o id e o nome dele.
+   Assim o iPad mostra o nome do celular antes mesmo da primeira fita, e sabe
+   quais fitas são dele.
+5. "Esquecer este iPad" no celular só apaga o pareamento local. Quem apaga a
    caixa no relay é o iPad, ao desparear.
 
 **Chaves na caixa**
 
 | Chave | Quem escreve | Conteúdo (sempre cifrado) |
 |---|---|---|
+| `device/info` | celular | `DeviceInfoDto`: `{protocolVersion, deviceId, deviceName}` |
 | `inbox/<memoId>.m4a` | celular | áudio de uma fita nova |
 | `inbox/<memoId>-<updatedAt>.json` | celular | `InboxManifest` com **um** item |
 | `snapshot/manifest` | iPad | `SnapshotDto` |
@@ -126,19 +161,25 @@ específico destes dois apps.
   ainda não importou, o registro original (`isNew: true`) não é sobrescrito.
 - **Snapshot:** o iPad regrava `snapshot/manifest` sempre que algo muda
   (confere um hash do conteúdo a cada rodada, então nada sobe à toa) e logo
-  depois de terminar cada transcrição. O
-  celular baixa a cada sincronização e só aplica se `generatedAt` for maior que
-  o último que recebeu.
+  depois de terminar cada transcrição ou de apagar uma fita vinda do celular.
+- **Celular lendo o snapshot:** manda o ETag da última versão que aplicou em
+  `If-None-Match`; o relay responde 304 sem corpo quando nada mudou. O ETag só
+  é guardado depois de aplicar, então uma falha no meio faz baixar de novo. E
+  o celular só aplica se `generatedAt` for maior que o último que recebeu.
 
-**Quando o celular sincroniza:** ao abrir a fitoteca e no botão "Sincronizar
-agora". Sem internet, nada se perde: as fitas continuam pendentes.
+**Quando sincroniza**
 
-## Pendências conhecidas do v0
+- **Celular:** ao abrir a fitoteca, no botão "Sincronizar agora" e em segundo
+  plano pelo WorkManager: a cada ~15 minutos e logo depois de cada mudança
+  (gravar, renomear, etiquetar, apagar), sempre que houver internet. Uma
+  rodada por vez, mesmo com a tela e o WorkManager pedindo juntos.
+- **iPad:** ao abrir o app e a cada minuto enquanto ele está aberto. Com o app
+  fechado não roda (o iOS não deixa).
 
-- **Lápides para exclusão.** Hoje, apagar uma fita no celular não apaga no iPad.
+Sem internet, nada se perde: tudo fica pendente até a próxima rodada.
+
+## Pendências conhecidas
+
 - **Pacotes de foto** (fase 3) e **snapshot das páginas** renderizadas (fase 2).
-- **Sincronizar em segundo plano** (WorkManager), em vez de só ao abrir o app.
-- **Snapshot grande:** com as páginas (fase 2), baixar o `manifest` inteiro a
-  cada vez fica caro. Usar o `ETag` do relay para pular quando não mudou.
-- **Negociação de versão:** se `protocolVersion` for diferente, a caderneta
-  deve mostrar "atualize o app" em vez de tentar sincronizar.
+- **iPad em segundo plano:** o iPad só sincroniza com o app aberto. Dá pra
+  melhorar com `BGAppRefreshTask`, mas o iOS decide quando roda.

@@ -9,6 +9,7 @@ import com.tatarana.justpencilit.JustPencilItApp
 import com.tatarana.justpencilit.sync.PairingInfo
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
+import com.tatarana.justpencilit.sync.SyncScheduler
 import com.tatarana.justpencilit.sync.SyncStatus
 import com.tatarana.justpencilit.sync.TransportUnavailableException
 import com.tatarana.justpencilit.sync.relay.PairingCode
@@ -29,6 +30,7 @@ sealed interface PairingAttempt {
 class PairingViewModel(
     private val pairing: PairingStore,
     private val syncManager: SyncManager,
+    private val scheduler: SyncScheduler,
 ) : ViewModel() {
 
     val info: StateFlow<PairingInfo?> = pairing.info
@@ -54,6 +56,7 @@ class PairingViewModel(
                 val token = RelayCrypto.deriveKeys(code.masterKey, code.mailboxId).token
                 RelayClient(code.relayUrl, code.mailboxId, token).checkAccess()
                 pairing.save(code)
+                scheduler.schedulePeriodic()
                 syncManager.syncNow()
                 PairingAttempt.Idle
             } catch (e: TransportUnavailableException) {
@@ -77,6 +80,7 @@ class PairingViewModel(
 
     fun forget() {
         pairing.clear()
+        scheduler.cancelAll()
         _attempt.value = PairingAttempt.Idle
     }
 
@@ -84,7 +88,7 @@ class PairingViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as JustPencilItApp).container
-                PairingViewModel(c.pairingStore, c.syncManager)
+                PairingViewModel(c.pairingStore, c.syncManager, c.syncScheduler)
             }
         }
     }

@@ -16,6 +16,8 @@ class MemoRepository(
     private val memoDao: AudioMemoDao,
     private val sectionDao: SnapshotSectionDao,
     private val audioStore: AudioStore,
+    /** Chamado a cada mudança que precisa subir — agenda uma sincronização. */
+    private val onLocalChange: () -> Unit = {},
 ) {
     private val titleFormat = SimpleDateFormat("dd/MM 'às' HH:mm", Locale.forLanguageTag("pt-BR"))
 
@@ -42,6 +44,7 @@ class MemoRepository(
             updatedAt = now,
         )
         memoDao.insert(memo)
+        onLocalChange()
         return memo
     }
 
@@ -56,12 +59,19 @@ class MemoRepository(
     }
 
     /**
-     * v0: apaga só aqui. Uma fita já entregue ao iPad continua lá — apagar
-     * dos dois lados precisa de "lápide" no protocolo (ver docs/SYNC_PROTOCOL.md).
+     * Apaga a fita. Se o iPad nunca soube dela, some de vez; se já soube, vira
+     * uma exclusão pendente que sobe na próxima sincronização e apaga lá
+     * também. O áudio sai do celular na hora, nos dois casos.
      */
     suspend fun delete(memo: AudioMemo) {
-        memoDao.delete(memo)
         audioStore.delete(memo.audioFileName)
+        if (memo.syncState == SyncState.LOCAL_ONLY) {
+            memoDao.delete(memo)
+            return
+        }
+        val now = System.currentTimeMillis()
+        memoDao.update(memo.copy(deletedAt = now, updatedAt = now, syncState = SyncState.DIRTY))
+        onLocalChange()
     }
 
     private suspend fun editLocally(id: String, change: (AudioMemo) -> AudioMemo) {
@@ -73,13 +83,18 @@ class MemoRepository(
                 updatedAt = System.currentTimeMillis(),
             )
         )
+        onLocalChange()
     }
 
     // ---- usado pelo SyncManager ----
 
     suspend fun pendingUploads(): List<AudioMemo> = memoDao.pending()
 
-    suspend fun markSynced(memo: AudioMemo) = memoDao.markSynced(memo.id, memo.updatedAt)
+    /** Depois do envio: uma exclusão sai de vez; o resto vira "no iPad". */
+    suspend fun markSynced(memo: AudioMemo) {
+        if (memo.deletedAt != null) memoDao.purgeDeleted(memo.id, memo.updatedAt)
+        else memoDao.markSynced(memo.id, memo.updatedAt)
+    }
 
     /**
      * Aplica o que veio do iPad. Por campo: transcrição é sempre do iPad;
@@ -99,8 +114,16 @@ class MemoRepository(
                 )
             }
         )
+        // Apagadas no iPad: somem daqui também, mesmo com edição local pendente.
+        for (id in snapshot.deletedMemoIds) {
+            val memo = memoDao.get(id) ?: continue
+            if (memo.syncState == SyncState.LOCAL_ONLY) continue // impossível, mas nunca perder uma fita só daqui
+            audioStore.delete(memo.audioFileName)
+            memoDao.delete(memo)
+        }
         for (update in snapshot.memoUpdates) {
             val memo = memoDao.get(update.id) ?: continue
+            if (memo.deletedAt != null) continue
             memoDao.update(
                 memo.copy(
                     transcript = update.transcript ?: memo.transcript,

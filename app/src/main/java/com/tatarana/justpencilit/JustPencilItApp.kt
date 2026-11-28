@@ -8,6 +8,7 @@ import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
+import com.tatarana.justpencilit.sync.SyncScheduler
 import com.tatarana.justpencilit.sync.relay.RelaySyncTransport
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +21,7 @@ class JustPencilItApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        if (container.pairingStore.isPaired) container.syncScheduler.schedulePeriodic()
     }
 }
 
@@ -37,13 +39,16 @@ class AppContainer(context: Context) {
 
     val database = AppDatabase.build(appContext)
     val audioStore = AudioStore(appContext)
+    val pairingStore = PairingStore(appContext)
+    val syncScheduler = SyncScheduler(appContext)
     val memoRepository = MemoRepository(
         memoDao = database.audioMemoDao(),
         sectionDao = database.snapshotSectionDao(),
         audioStore = audioStore,
+        // Mudou algo que precisa subir: agenda uma rodada assim que houver rede.
+        onLocalChange = { if (pairingStore.isPaired) syncScheduler.requestSoon() },
     )
     val recorder = MemoRecorder(appContext, memoRepository, audioStore, appScope)
-    val pairingStore = PairingStore(appContext)
 
     // Pelo relay na Cloudflare — ver docs/SYNC_PROTOCOL.md.
     val syncManager = SyncManager(memoRepository, RelaySyncTransport(pairingStore), audioStore, pairingStore)

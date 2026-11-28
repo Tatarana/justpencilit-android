@@ -46,4 +46,9 @@ data class AudioMemo(
     /** Muda a cada edição local — usado pra não marcar como sincronizado
      *  algo que foi editado DURANTE um envio. */
     val updatedAt: Long,
+    /**
+     * Apagada aqui, mas o iPad ainda não ficou sabendo. Some da tela na hora;
+     * a linha só é removida de vez depois que a exclusão sobe.
+     */
+    val deletedAt: Long? = null,
 )

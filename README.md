@@ -23,8 +23,8 @@ ele não tenta ser um editor menor.
   sobe **cifrado de ponta a ponta** (`sync/relay/`), e a chave fica no Android
   Keystore. O pareamento é pelo QR do iPad (leitor do Play Services, sem
   permissão de câmera) ou colando o código. O protocolo está em
-  [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). **O lado do iPad ainda não
-  existe**, então por enquanto não há com quem parear.
+  [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). Sincroniza também em
+  segundo plano (WorkManager), e apagar uma fita aqui apaga no iPad, e vice-versa.
 
 ## Roadmap
 
@@ -43,7 +43,7 @@ Navigation Compose. Android 10+ (minSdk 29), target 35. DI manual em `AppContain
 app/src/main/java/com/tatarana/justpencilit/
 ├── audio/      gravação (MemoRecorder + RecordingService) e player
 ├── data/       Room: fitas e seções do snapshot, repositório, AudioStore
-├── sync/       protocolo, transporte (stub), SyncManager, pareamento
+├── sync/       protocolo, relay (cifra e transporte), SyncManager, WorkManager, pareamento
 ├── tile/       bloco "Gravar ideia" das Configurações rápidas
 └── ui/         tema mangá, componentes (painel, fita, rádio), telas
 ```

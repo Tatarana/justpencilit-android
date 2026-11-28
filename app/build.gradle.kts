@@ -72,5 +72,8 @@ dependencies {
     // então a Caderneta não precisa pedir permissão de câmera.
     implementation(libs.play.services.code.scanner)
 
+    // Sincronização em segundo plano (sync/SyncScheduler.kt).
+    implementation(libs.androidx.work.runtime.ktx)
+
     testImplementation(libs.junit)
 }

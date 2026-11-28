@@ -11,10 +11,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AudioMemoDao {
-    @Query("SELECT * FROM audio_memos ORDER BY createdAt DESC")
+    @Query("SELECT * FROM audio_memos WHERE deletedAt IS NULL ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<AudioMemo>>
 
-    @Query("SELECT * FROM audio_memos WHERE id = :id")
+    @Query("SELECT * FROM audio_memos WHERE id = :id AND deletedAt IS NULL")
     fun observe(id: String): Flow<AudioMemo?>
 
     @Query("SELECT * FROM audio_memos WHERE id = :id")
@@ -23,7 +23,7 @@ interface AudioMemoDao {
     @Query("SELECT COUNT(*) FROM audio_memos")
     suspend fun count(): Int
 
-    @Query("SELECT COUNT(*) FROM audio_memos WHERE syncState != 'SYNCED'")
+    @Query("SELECT COUNT(*) FROM audio_memos WHERE syncState != 'SYNCED' AND deletedAt IS NULL")
     fun observePendingCount(): Flow<Int>
 
     @Query("SELECT * FROM audio_memos WHERE syncState != 'SYNCED' ORDER BY createdAt")
@@ -41,6 +41,10 @@ interface AudioMemoDao {
 
     @Delete
     suspend fun delete(memo: AudioMemo)
+
+    /** Remove de vez uma exclusão que já subiu — se ninguém mexeu nela desde então. */
+    @Query("DELETE FROM audio_memos WHERE id = :id AND updatedAt = :updatedAt AND deletedAt IS NOT NULL")
+    suspend fun purgeDeleted(id: String, updatedAt: Long)
 }
 
 @Dao

@@ -57,6 +57,17 @@ class RelayClient(baseUrl: String, mailboxId: String, private val token: String)
         if (e.status == 404 && e.code == "object_not_found") null else throw e
     }
 
+    class Fetched(val bytes: ByteArray, val etag: String?)
+
+    /** `null` se o pacote não existe ou ainda está na versão [etag] (304). */
+    suspend fun getIfChanged(key: String, etag: String?): Fetched? = try {
+        var responseEtag: String? = null
+        val bytes = request("GET", "$base/objects/$key", ifNoneMatch = etag, onEtag = { responseEtag = it })
+        bytes?.let { Fetched(it, responseEtag) }
+    } catch (e: RelayHttpException) {
+        if (e.status == 404 && e.code == "object_not_found") null else throw e
+    }
+
     suspend fun put(key: String, length: Long, writeBody: (OutputStream) -> Unit) {
         request("PUT", "$base/objects/$key", length, writeBody)
     }
@@ -75,6 +86,8 @@ class RelayClient(baseUrl: String, mailboxId: String, private val token: String)
         url: String,
         length: Long? = null,
         writeBody: ((OutputStream) -> Unit)? = null,
+        ifNoneMatch: String? = null,
+        onEtag: (String?) -> Unit = {},
     ): ByteArray? = withContext(Dispatchers.IO) {
         val conn = try {
             (URL(url).openConnection() as HttpURLConnection).apply {
@@ -83,6 +96,7 @@ class RelayClient(baseUrl: String, mailboxId: String, private val token: String)
                 readTimeout = 60_000
                 useCaches = false
                 setRequestProperty("Authorization", "Bearer $token")
+                ifNoneMatch?.let { setRequestProperty("If-None-Match", it) }
                 if (writeBody != null && length != null) {
                     doOutput = true
                     setRequestProperty("Content-Type", "application/octet-stream")
@@ -95,11 +109,13 @@ class RelayClient(baseUrl: String, mailboxId: String, private val token: String)
         try {
             if (writeBody != null) conn.outputStream.use(writeBody)
             val status = conn.responseCode
+            if (status == HttpURLConnection.HTTP_NOT_MODIFIED) return@withContext null
             if (status !in 200..299) {
                 val body = conn.errorStream?.use { it.readBytes() }?.decodeToString()
                 val code = body?.let { runCatching { SyncJson.decodeFromString<ErrorResponse>(it).error }.getOrNull() }
                 throw RelayHttpException(status, code)
             }
+            onEtag(conn.getHeaderField("ETag"))
             if (status == 204) null else conn.inputStream.use { it.readBytes() }
         } catch (e: RelayHttpException) {
             throw e

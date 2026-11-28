@@ -12,7 +12,13 @@ import kotlinx.serialization.json.Json
  *
  * Datas em milissegundos desde 1970 (UTC). Ids são UUIDs em maiúsculas.
  */
-const val SYNC_PROTOCOL_VERSION = 0
+/**
+ * v1: exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`). As mudanças
+ * só acrescentam campos com valor padrão, então um leitor v1 lê pacotes v0.
+ * Regra: cada lado lê pacotes de versão menor ou igual à sua; de versão maior,
+ * para e pede pra atualizar o app.
+ */
+const val SYNC_PROTOCOL_VERSION = 1
 const val KIND_AUDIO_MEMO = "audio_memo"
 
 val SyncJson = Json {
@@ -44,6 +50,19 @@ data class InboxItemDto(
     val audioFileName: String?,
     val coverColor: String,
     val sectionId: String?,
+    /** v1: a fita foi apagada no celular — o iPad apaga a dele. */
+    val isDeleted: Boolean = false,
+)
+
+/**
+ * Celular → iPad, em `device/info`: como este celular se apresenta. Sobe uma
+ * vez logo depois de parear, para o iPad mostrar o nome antes da primeira fita.
+ */
+@Serializable
+data class DeviceInfoDto(
+    val protocolVersion: Int = SYNC_PROTOCOL_VERSION,
+    val deviceId: String,
+    val deviceName: String,
 )
 
 /** iPad → celular: cópia de leitura + retorno do que o iPad processou. */
@@ -54,6 +73,8 @@ data class SnapshotDto(
     /** Só seções de cadernos NÃO protegidos, a menos que o usuário libere no iPad. */
     val sections: List<SectionDto>,
     val memoUpdates: List<MemoUpdateDto>,
+    /** v1: fitas deste celular que foram apagadas no iPad. */
+    val deletedMemoIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -86,5 +107,6 @@ fun AudioMemo.toInboxItem(): InboxItemDto {
         audioFileName = if (isNew) audioFileName else null,
         coverColor = coverColor.raw,
         sectionId = sectionId,
+        isDeleted = deletedAt != null,
     )
 }

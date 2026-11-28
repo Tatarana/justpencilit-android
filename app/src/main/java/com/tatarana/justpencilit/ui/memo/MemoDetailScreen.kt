@@ -140,7 +140,7 @@ fun MemoDetailScreen(
                     if (current.syncState == SyncState.LOCAL_ONLY)
                         "Ela ainda não foi pro iPad — o áudio some de vez."
                     else
-                        "Apaga só do celular. A cópia que já está no iPad continua lá."
+                        "Apaga do celular e também do iPad, na próxima sincronização."
                 )
             },
             confirmButton = {

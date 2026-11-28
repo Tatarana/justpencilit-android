@@ -1,7 +1,9 @@
 package com.tatarana.justpencilit.sync.relay
 
+import com.tatarana.justpencilit.sync.DeviceInfoDto
 import com.tatarana.justpencilit.sync.InboxManifest
 import com.tatarana.justpencilit.sync.PairingStore
+import com.tatarana.justpencilit.sync.PulledSnapshot
 import com.tatarana.justpencilit.sync.SnapshotDto
 import com.tatarana.justpencilit.sync.SyncJson
 import com.tatarana.justpencilit.sync.SyncTransport
@@ -14,11 +16,19 @@ import java.io.File
  * Organização da caixa (PROTOCOL.md §5 do repo justpencilit-relay):
  *   inbox/<memoId>.m4a                 áudio de uma fita nova
  *   inbox/<memoId>-<updatedAt>.json    dados da fita — sobe por último, é o "pronto"
- *   snapshot/manifest                  o que o iPad devolve (seções, transcrições)
+ *   device/info                        nome e id deste celular, logo depois de parear
+ *   snapshot/manifest                  o que o iPad devolve (seções, transcrições, exclusões)
  */
 class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
 
     override suspend fun isReachable(): Boolean = pairing.isPaired
+
+    override suspend fun announce(info: DeviceInfoDto) {
+        val session = session()
+        val json = SyncJson.encodeToString(DeviceInfoDto.serializer(), info)
+        val sealed = RelayCrypto.seal(session.encKey, DEVICE_INFO_KEY, json.encodeToByteArray())
+        session.client.put(DEVICE_INFO_KEY, sealed.size.toLong()) { it.write(sealed) }
+    }
 
     override suspend fun pushInbox(manifest: InboxManifest, files: Map<String, File>) {
         val session = session()
@@ -44,12 +54,13 @@ class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
         }
     }
 
-    override suspend fun pullSnapshot(since: Long?): SnapshotDto? {
+    override suspend fun pullSnapshot(knownVersion: String?): PulledSnapshot? {
         val session = session()
-        val blob = session.client.get(SNAPSHOT_KEY) ?: return null // o iPad ainda não publicou nada
-        val json = RelayCrypto.open(session.encKey, SNAPSHOT_KEY, blob).decodeToString()
+        // 304 (não mudou) ou 404 (o iPad ainda não publicou): nada a fazer.
+        val fetched = session.client.getIfChanged(SNAPSHOT_KEY, knownVersion) ?: return null
+        val json = RelayCrypto.open(session.encKey, SNAPSHOT_KEY, fetched.bytes).decodeToString()
         val snapshot = SyncJson.decodeFromString(SnapshotDto.serializer(), json)
-        return snapshot.takeIf { since == null || it.generatedAt > since }
+        return PulledSnapshot(snapshot, fetched.etag)
     }
 
     private class Session(val client: RelayClient, val encKey: ByteArray)
@@ -62,6 +73,7 @@ class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
 
     companion object {
         const val SNAPSHOT_KEY = "snapshot/manifest"
+        const val DEVICE_INFO_KEY = "device/info"
         fun audioKey(memoId: String) = "inbox/$memoId.m4a"
         fun itemKey(memoId: String, updatedAt: Long) = "inbox/$memoId-$updatedAt.json"
     }

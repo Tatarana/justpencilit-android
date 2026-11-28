@@ -12,12 +12,21 @@ interface SyncTransport {
     /** Há um iPad pareado com quem tentar falar? (Não testa a rede.) */
     suspend fun isReachable(): Boolean
 
+    /** Apresenta este celular ao iPad (nome e id). */
+    suspend fun announce(info: DeviceInfoDto)
+
     /** Entrega a caixa de entrada. [files]: nome no pacote → arquivo local. Lança erro se falhar. */
     suspend fun pushInbox(manifest: InboxManifest, files: Map<String, File>)
 
-    /** Pede o snapshot do iPad; [since] = último recebido (null = completo). */
-    suspend fun pullSnapshot(since: Long?): SnapshotDto?
+    /**
+     * Pede o snapshot do iPad. [knownVersion] = a versão que já temos (o ETag
+     * do relay); `null` de volta quando não mudou ou o iPad ainda não publicou.
+     */
+    suspend fun pullSnapshot(knownVersion: String?): PulledSnapshot?
 }
+
+/** O snapshot e a versão dele, para pedir "só se mudou" na próxima vez. */
+class PulledSnapshot(val snapshot: SnapshotDto, val version: String?)
 
 /**
  * Não deu para falar com o outro lado (sem internet, servidor fora do ar,

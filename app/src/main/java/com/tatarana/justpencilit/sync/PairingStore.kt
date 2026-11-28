@@ -49,6 +49,20 @@ class PairingStore(context: Context) {
             }.apply()
         }
 
+    /** Este celular já se apresentou ao iPad desta caixa (`device/info`)? */
+    var announced: Boolean
+        get() = prefs.getBoolean(KEY_ANNOUNCED, false)
+        set(value) = prefs.edit().putBoolean(KEY_ANNOUNCED, value).apply()
+
+    /** ETag do último snapshot aplicado — para o relay responder 304 se não mudou. */
+    var lastSnapshotVersion: String?
+        get() = prefs.getString(KEY_LAST_SNAPSHOT_VERSION, null)
+        set(value) {
+            prefs.edit().apply {
+                if (value == null) remove(KEY_LAST_SNAPSHOT_VERSION) else putString(KEY_LAST_SNAPSHOT_VERSION, value)
+            }.apply()
+        }
+
     fun save(code: PairingCode) {
         val cipher = Cipher.getInstance(WRAP_TRANSFORMATION).apply { init(Cipher.ENCRYPT_MODE, wrappingKey()) }
         val wrapped = cipher.iv + cipher.doFinal(code.masterKey)
@@ -59,6 +73,8 @@ class PairingStore(context: Context) {
             .putString(KEY_PEER_NAME, code.peerName)
             .putLong(KEY_PAIRED_AT, System.currentTimeMillis())
             .remove(KEY_LAST_SNAPSHOT) // caixa nova: começa do zero
+            .remove(KEY_LAST_SNAPSHOT_VERSION)
+            .remove(KEY_ANNOUNCED)
             .apply()
         _info.value = loadInfo()
     }
@@ -68,6 +84,7 @@ class PairingStore(context: Context) {
         prefs.edit()
             .remove(KEY_RELAY_URL).remove(KEY_MAILBOX).remove(KEY_WRAPPED_MASTER)
             .remove(KEY_PEER_NAME).remove(KEY_PAIRED_AT).remove(KEY_LAST_SNAPSHOT)
+            .remove(KEY_LAST_SNAPSHOT_VERSION).remove(KEY_ANNOUNCED)
             .apply()
         runCatching { keyStore().deleteEntry(KEY_ALIAS) }
         _info.value = null
@@ -118,6 +135,8 @@ class PairingStore(context: Context) {
 
         const val KEY_DEVICE_ID = "deviceId"
         const val KEY_LAST_SNAPSHOT = "lastSnapshotAt"
+        const val KEY_LAST_SNAPSHOT_VERSION = "lastSnapshotVersion"
+        const val KEY_ANNOUNCED = "announced"
         const val KEY_RELAY_URL = "relayUrl"
         const val KEY_MAILBOX = "mailboxId"
         const val KEY_WRAPPED_MASTER = "wrappedMasterKey"

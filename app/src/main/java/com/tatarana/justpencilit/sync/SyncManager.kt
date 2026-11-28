@@ -9,6 +9,7 @@ import com.tatarana.justpencilit.sync.relay.RelayHttpException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 
 sealed interface SyncStatus {
     data object Idle : SyncStatus
@@ -20,7 +21,7 @@ sealed interface SyncStatus {
 
 /**
  * Orquestra uma rodada de sincronização: 1) descarrega a caixa de entrada
- * no iPad, 2) puxa o snapshot e aplica. Toda a lógica fica aqui; o
+ * no iPad (fitas novas, edições e exclusões), 2) puxa o snapshot e aplica. Toda a lógica fica aqui; o
  * [SyncTransport] só carrega bytes.
  */
 class SyncManager(
@@ -32,45 +33,70 @@ class SyncManager(
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
 
-    suspend fun syncNow() {
-        if (_status.value == SyncStatus.Running) return
-        if (!transport.isReachable()) {
-            _status.value = SyncStatus.Unreachable
-            return
-        }
-        _status.value = SyncStatus.Running
-        try {
-            val pending = repository.pendingUploads()
-            if (pending.isNotEmpty()) {
-                val manifest = InboxManifest(
-                    deviceId = pairing.deviceId,
-                    deviceName = Build.MODEL,
-                    sentAt = System.currentTimeMillis(),
-                    items = pending.map { it.toInboxItem() },
-                )
-                val files = pending
-                    .filter { it.syncState == SyncState.LOCAL_ONLY }
-                    .associate { it.audioFileName to audioStore.file(it.audioFileName) }
-                transport.pushInbox(manifest, files)
-                pending.forEach { repository.markSynced(it) }
-            }
+    /** A tela e o WorkManager podem pedir ao mesmo tempo: só uma rodada por vez. */
+    private val mutex = Mutex()
 
-            transport.pullSnapshot(pairing.lastSnapshotAt)?.let { snapshot ->
-                repository.applySnapshot(snapshot)
-                pairing.lastSnapshotAt = snapshot.generatedAt
+    /** Devolve como terminou (ou o status atual, se já havia uma rodada em andamento). */
+    suspend fun syncNow(): SyncStatus {
+        if (!mutex.tryLock()) return _status.value
+        try {
+            if (!transport.isReachable()) {
+                _status.value = SyncStatus.Unreachable
+                return _status.value
             }
-            _status.value = SyncStatus.Done(pushed = pending.size, at = System.currentTimeMillis())
-        } catch (e: TransportUnavailableException) {
-            // Sem internet ou relay fora do ar: nada de errado, tenta na próxima.
-            _status.value = SyncStatus.Unreachable
-        } catch (e: RelayHttpException) {
-            Log.w("SyncManager", "Relay recusou", e)
-            _status.value = SyncStatus.Failed(
-                if (e.isPairingRevoked) "O iPad desfez o pareamento. Leia o QR de novo." else "O servidor recusou (${e.status})."
-            )
-        } catch (e: Exception) {
-            Log.w("SyncManager", "Sincronização falhou", e)
-            _status.value = SyncStatus.Failed(e.message ?: "Erro desconhecido")
+            _status.value = SyncStatus.Running
+            _status.value = runRound()
+            return _status.value
+        } finally {
+            mutex.unlock()
         }
+    }
+
+    private suspend fun runRound(): SyncStatus = try {
+        if (!pairing.announced) {
+            transport.announce(DeviceInfoDto(deviceId = pairing.deviceId, deviceName = Build.MODEL))
+            pairing.announced = true
+        }
+        val pending = repository.pendingUploads()
+        if (pending.isNotEmpty()) {
+            val manifest = InboxManifest(
+                deviceId = pairing.deviceId,
+                deviceName = Build.MODEL,
+                sentAt = System.currentTimeMillis(),
+                items = pending.map { it.toInboxItem() },
+            )
+            val files = pending
+                .filter { it.syncState == SyncState.LOCAL_ONLY }
+                .associate { it.audioFileName to audioStore.file(it.audioFileName) }
+            transport.pushInbox(manifest, files)
+            pending.forEach { repository.markSynced(it) }
+        }
+        pullAndApply() ?: SyncStatus.Done(pushed = pending.size, at = System.currentTimeMillis())
+    } catch (e: TransportUnavailableException) {
+        // Sem internet ou relay fora do ar: nada de errado, tenta na próxima.
+        SyncStatus.Unreachable
+    } catch (e: RelayHttpException) {
+        Log.w("SyncManager", "Relay recusou", e)
+        SyncStatus.Failed(
+            if (e.isPairingRevoked) "O iPad desfez o pareamento. Leia o QR de novo." else "O servidor recusou (${e.status})."
+        )
+    } catch (e: Exception) {
+        Log.w("SyncManager", "Sincronização falhou", e)
+        SyncStatus.Failed(e.message ?: "Erro desconhecido")
+    }
+
+    /** `null` se correu bem; senão, o status de erro. */
+    private suspend fun pullAndApply(): SyncStatus? {
+        val pulled = transport.pullSnapshot(pairing.lastSnapshotVersion) ?: return null // nada novo
+        if (pulled.snapshot.protocolVersion > SYNC_PROTOCOL_VERSION) {
+            return SyncStatus.Failed("O iPad está com uma versão mais nova do JustPencilIt. Atualize a Caderneta.")
+        }
+        if (pulled.snapshot.generatedAt > (pairing.lastSnapshotAt ?: Long.MIN_VALUE)) {
+            repository.applySnapshot(pulled.snapshot)
+            pairing.lastSnapshotAt = pulled.snapshot.generatedAt
+        }
+        // Só depois de aplicar: se algo falhar no meio, a próxima rodada baixa de novo.
+        pairing.lastSnapshotVersion = pulled.version
+        return null
     }
 }

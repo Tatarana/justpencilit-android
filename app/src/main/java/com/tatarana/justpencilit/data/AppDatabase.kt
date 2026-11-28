@@ -6,6 +6,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Enums guardados pelo valor cru do protocolo (cores e status), pra o banco
@@ -24,7 +26,7 @@ class Converters {
 
 @Database(
     entities = [AudioMemo::class, SnapshotSection::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,6 +36,15 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "caderneta.db").build()
+            Room.databaseBuilder(context, AppDatabase::class.java, "caderneta.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        /** v2: exclusões que precisam subir pro iPad (protocolo v1). */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE audio_memos ADD COLUMN deletedAt INTEGER")
+            }
+        }
     }
 }

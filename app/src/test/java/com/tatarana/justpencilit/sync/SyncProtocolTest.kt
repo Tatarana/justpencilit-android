@@ -35,3 +35,12 @@ class SyncProtocolTest {
         assertFalse(SyncJson.decodeFromString(InboxItemDto.serializer(), json).isDeleted)
     }
 }
+
+class FollowUpDelayTest {
+    @Test
+    fun `volta logo no começo e espaça com o tempo`() {
+        assertEquals(60L, followUpDelaySeconds(30_000))
+        assertEquals(300L, followUpDelaySeconds(20 * 60_000L))
+        assertEquals(null, followUpDelaySeconds(2 * 60 * 60_000L))
+    }
+}

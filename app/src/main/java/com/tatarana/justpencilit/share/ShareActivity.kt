@@ -1,18 +1,25 @@
 package com.tatarana.justpencilit.share
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +66,9 @@ import kotlinx.coroutines.withContext
 class ShareActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Barras claras com ícones escuros, como a tela principal: o papel é claro.
+        val bars = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         val shared = parse(intent)
         if (shared == null) {
@@ -103,9 +113,12 @@ private fun ShareSheet(shared: Shared, onDone: () -> Unit) {
     var section by remember { mutableStateOf<SnapshotSection?>(null) }
     var sending by remember { mutableStateOf(false) }
 
-    Surface(color = Paper) {
+    Surface(color = Paper, modifier = Modifier.fillMaxSize()) {
         Column(
             Modifier
+                // Android 15 desenha o app até a borda: sem isto, o conteúdo
+                // fica por baixo da barra de status e do teclado.
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

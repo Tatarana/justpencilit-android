@@ -12,6 +12,7 @@ import com.tatarana.justpencilit.data.MemoRepository
 import com.tatarana.justpencilit.data.ShareRepository
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
+import com.tatarana.justpencilit.sync.SyncScheduler
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -19,11 +20,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class FitotecaViewModel(
-    repository: MemoRepository,
+    private val repository: MemoRepository,
     private val recorder: MemoRecorder,
     private val syncManager: SyncManager,
     pairing: PairingStore,
     shares: ShareRepository,
+    private val scheduler: SyncScheduler,
 ) : ViewModel() {
 
     val memos: StateFlow<List<AudioMemo>> = repository.memos()
@@ -49,14 +51,17 @@ class FitotecaViewModel(
 
     /** Toda vez que a fitoteca aparece, sincroniza pelo relay (não faz nada se não houver iPad pareado). */
     fun syncInBackground() {
-        viewModelScope.launch { syncManager.syncNow() }
+        viewModelScope.launch {
+            syncManager.syncNow()
+            scheduler.followUpIfWaiting(repository)
+        }
     }
 
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as JustPencilItApp).container
-                FitotecaViewModel(c.memoRepository, c.recorder, c.syncManager, c.pairingStore, c.shareRepository)
+                FitotecaViewModel(c.memoRepository, c.recorder, c.syncManager, c.pairingStore, c.shareRepository, c.syncScheduler)
             }
         }
     }

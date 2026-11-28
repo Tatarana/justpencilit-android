@@ -29,6 +29,13 @@ interface AudioMemoDao {
     @Query("SELECT COUNT(*) FROM audio_memos WHERE syncState != 'SYNCED' AND deletedAt IS NULL")
     suspend fun pendingCount(): Int
 
+    /** Desde quando a fita mais antiga já entregue espera a transcrição do iPad (ou null). */
+    @Query(
+        "SELECT MIN(updatedAt) FROM audio_memos WHERE syncState = 'SYNCED' AND deletedAt IS NULL " +
+            "AND transcriptionStatus IN ('pending', 'transcribing')"
+    )
+    suspend fun awaitingTranscriptionSince(): Long?
+
     @Query("SELECT * FROM audio_memos WHERE syncState != 'SYNCED' ORDER BY createdAt")
     suspend fun pending(): List<AudioMemo>
 

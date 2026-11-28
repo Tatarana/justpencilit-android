@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.AP
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.tatarana.justpencilit.BuildConfig
 import com.tatarana.justpencilit.JustPencilItApp
 import com.tatarana.justpencilit.sync.PairingInfo
 import com.tatarana.justpencilit.sync.PairingStore
@@ -43,7 +44,7 @@ class PairingViewModel(
     fun submit(text: String) {
         if (_attempt.value == PairingAttempt.Checking) return
         val code = try {
-            PairingCode.parse(text)
+            PairingCode.parse(text, allowLocalHttp = BuildConfig.DEBUG)
         } catch (e: IllegalArgumentException) {
             _attempt.value = PairingAttempt.Error(e.message ?: "Código inválido.")
             return
@@ -63,7 +64,8 @@ class PairingViewModel(
                 PairingAttempt.Error("Não deu pra falar com o servidor. Confira a internet e tente de novo.")
             } catch (e: RelayHttpException) {
                 PairingAttempt.Error(
-                    if (e.isPairingRevoked) "Esse código não vale mais. Gere um novo no iPad."
+                    if (e.isRateLimited) "O servidor está ocupado. Tente de novo em um minuto."
+                    else if (e.isPairingRevoked) "Esse código não vale mais. Gere um novo no iPad."
                     else "O servidor recusou o pareamento (${e.status})."
                 )
             }

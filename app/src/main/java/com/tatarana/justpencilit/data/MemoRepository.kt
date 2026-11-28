@@ -24,6 +24,7 @@ class MemoRepository(
     fun memos(): Flow<List<AudioMemo>> = memoDao.observeAll()
     fun memo(id: String): Flow<AudioMemo?> = memoDao.observe(id)
     fun pendingCount(): Flow<Int> = memoDao.observePendingCount()
+    suspend fun pendingCountNow(): Int = memoDao.pendingCount()
     fun sections(): Flow<List<SnapshotSection>> = sectionDao.observeAll()
 
     fun newAudioFileName(): String = "${UUID.randomUUID().toString().uppercase()}.m4a"

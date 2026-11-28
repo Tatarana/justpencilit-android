@@ -26,6 +26,9 @@ interface AudioMemoDao {
     @Query("SELECT COUNT(*) FROM audio_memos WHERE syncState != 'SYNCED' AND deletedAt IS NULL")
     fun observePendingCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM audio_memos WHERE syncState != 'SYNCED' AND deletedAt IS NULL")
+    suspend fun pendingCount(): Int
+
     @Query("SELECT * FROM audio_memos WHERE syncState != 'SYNCED' ORDER BY createdAt")
     suspend fun pending(): List<AudioMemo>
 

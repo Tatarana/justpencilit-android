@@ -13,7 +13,8 @@ ele não tenta ser um editor menor.
   - Continua gravando com a tela apagada (serviço em primeiro plano de microfone).
   - O áudio sai em AAC mono 44,1 kHz `.m4a`, o mesmo formato do iPad.
 - **Gravar de qualquer lugar.** Há um bloco **"Gravar ideia"** nas
-  Configurações rápidas e um atalho ao segurar o ícone do app.
+  Configurações rápidas, um atalho ao segurar o ícone do app e um **widget**
+  na tela inicial, que mostra quantas fitas ainda esperam pra ir pro iPad.
 - **Detalhe da fita.** Tocar, renomear, etiquetar com uma seção do iPad
   (quando houver snapshot) e apagar.
 - **Status de cada fita.** Um selo mostra se a fita está "⏳ no bolso", "✓ no
@@ -25,6 +26,19 @@ ele não tenta ser um editor menor.
   permissão de câmera) ou colando o código. O protocolo está em
   [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). Sincroniza também em
   segundo plano (WorkManager), e apagar uma fita aqui apaga no iPad, e vice-versa.
+
+## Testar sem iPad
+
+O repositório **justpencilit-relay** tem um simulador do iPad. Com o
+emulador Android aberto:
+
+1. No relay: `npm run dev` (servidor local) e, em outro terminal,
+   `npm run ipad-sim -- pair` (mostra o QR e o código).
+2. Instale a build de **debug** (só ela aceita o relay local em
+   `http://10.0.2.2:8787`) e, na tela do iPad, toque em "Colar o código".
+3. No relay: `npm run ipad-sim -- watch`. Grave uma fita no emulador: ela chega
+   no simulador, ganha uma transcrição "[simulado]" em poucos segundos e o texto
+   volta pro celular. `ipad-sim -- delete <id>` testa a exclusão no sentido inverso.
 
 ## Roadmap
 

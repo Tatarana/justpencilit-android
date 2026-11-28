@@ -7,4 +7,12 @@
     <string name="recording_channel_name">Gravação</string>
     <string name="recording_notification_title">Gravando uma ideia</string>
     <string name="recording_notification_text">Toque pra voltar à fita</string>
+    <string name="widget_record">Gravar ideia</string>
+    <string name="widget_description">Um toque e já está gravando</string>
+    <string name="widget_status_empty">Toque pra gravar</string>
+    <string name="widget_status_synced">Tudo já foi pro iPad</string>
+    <plurals name="widget_status_pending">
+        <item quantity="one">%d fita no bolso</item>
+        <item quantity="other">%d fitas no bolso</item>
+    </plurals>
 </resources>

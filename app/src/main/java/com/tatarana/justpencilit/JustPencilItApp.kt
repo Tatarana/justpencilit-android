@@ -10,9 +10,12 @@ import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
 import com.tatarana.justpencilit.sync.SyncScheduler
 import com.tatarana.justpencilit.sync.relay.RelaySyncTransport
+import com.tatarana.justpencilit.widget.RecordWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 class JustPencilItApp : Application() {
     lateinit var container: AppContainer
@@ -22,6 +25,12 @@ class JustPencilItApp : Application() {
         super.onCreate()
         container = AppContainer(this)
         if (container.pairingStore.isPaired) container.syncScheduler.schedulePeriodic()
+        // O widget acompanha a contagem de fitas que esperam pra ir pro iPad.
+        container.appScope.launch {
+            container.memoRepository.pendingCount().distinctUntilChanged().collect { count ->
+                RecordWidgetProvider.refresh(this@JustPencilItApp, count)
+            }
+        }
     }
 }
 

@@ -4,4 +4,7 @@
     <color name="paper">#FFFAF6EC</color>
     <!-- NotebookColor.blue do iPad. -->
     <color name="launcher_background">#FF3873D4</color>
+    <!-- Tinta e vermelho do botão de gravar, os mesmos do tema (ui/theme/Theme.kt). Usados no widget. -->
+    <color name="ink">#FF1A1A1A</color>
+    <color name="rec_red">#FFD93A3A</color>
 </resources>

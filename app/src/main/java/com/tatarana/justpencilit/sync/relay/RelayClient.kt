@@ -16,6 +16,9 @@ class RelayHttpException(val status: Int, val code: String?) :
     IOException("Relay respondeu $status${code?.let { " ($it)" } ?: ""}") {
     /** A caixa sumiu ou o token não vale mais: o iPad desfez o pareamento. */
     val isPairingRevoked: Boolean get() = status == 403 || code == "mailbox_not_found"
+
+    /** Passou do limite de pedidos por minuto: não é erro, é "espera um pouco". */
+    val isRateLimited: Boolean get() = status == 429
 }
 
 @Serializable

@@ -107,6 +107,16 @@ class PairingCodeTest {
     }
 
     @Test
+    fun `http só para o relay local, e só quando permitido`() {
+        val local = "justpencilit://pair?v=1&relay=http%3A%2F%2F10.0.2.2%3A8787&m=AAECAwQFBgcICQoLDA0ODw&k=$key"
+        assertEquals("http://10.0.2.2:8787", PairingCode.parse(local, allowLocalHttp = true).relayUrl)
+        assertThrows(IllegalArgumentException::class.java) { PairingCode.parse(local) }
+
+        val remote = "justpencilit://pair?v=1&relay=http%3A%2F%2Fexample.com&m=AAECAwQFBgcICQoLDA0ODw&k=$key"
+        assertThrows(IllegalArgumentException::class.java) { PairingCode.parse(remote, allowLocalHttp = true) }
+    }
+
+    @Test
     fun `recusa códigos ruins`() {
         val bad = listOf(
             "https://example.com",

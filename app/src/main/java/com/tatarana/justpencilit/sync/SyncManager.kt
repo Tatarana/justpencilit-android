@@ -76,10 +76,14 @@ class SyncManager(
         // Sem internet ou relay fora do ar: nada de errado, tenta na próxima.
         SyncStatus.Unreachable
     } catch (e: RelayHttpException) {
-        Log.w("SyncManager", "Relay recusou", e)
-        SyncStatus.Failed(
-            if (e.isPairingRevoked) "O iPad desfez o pareamento. Leia o QR de novo." else "O servidor recusou (${e.status})."
-        )
+        if (e.isRateLimited) {
+            SyncStatus.Unreachable // limite de pedidos: o WorkManager tenta de novo, com espera
+        } else {
+            Log.w("SyncManager", "Relay recusou", e)
+            SyncStatus.Failed(
+                if (e.isPairingRevoked) "O iPad desfez o pareamento. Leia o QR de novo." else "O servidor recusou (${e.status})."
+            )
+        }
     } catch (e: Exception) {
         Log.w("SyncManager", "Sincronização falhou", e)
         SyncStatus.Failed(e.message ?: "Erro desconhecido")

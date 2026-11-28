@@ -129,8 +129,15 @@ class PairingCode(
     companion object {
         private val MAILBOX_ID = Regex("^[A-Za-z0-9_-]{22}$")
 
-        /** Lança [IllegalArgumentException] com uma mensagem legível se o código não servir. */
-        fun parse(text: String): PairingCode {
+        /** Endereços do relay local (o computador, visto do emulador ou dele mesmo). */
+        private val LOCAL_HOSTS = setOf("10.0.2.2", "localhost", "127.0.0.1")
+
+        /**
+         * Lança [IllegalArgumentException] com uma mensagem legível se o código
+         * não servir. [allowLocalHttp] (só na build de debug) aceita
+         * `http://10.0.2.2` e afins, para testar com o relay no computador.
+         */
+        fun parse(text: String, allowLocalHttp: Boolean = false): PairingCode {
             val uri = runCatching { URI(text.trim()) }.getOrNull()
             require(uri != null && uri.scheme == "justpencilit" && uri.host == "pair") {
                 "Isso não é um código de pareamento do JustPencilIt."
@@ -147,7 +154,9 @@ class PairingCode(
             require(!relay.isNullOrEmpty() && !mailbox.isNullOrEmpty() && !key.isNullOrEmpty()) {
                 "Código de pareamento incompleto."
             }
-            require(runCatching { URI(relay).scheme }.getOrNull() == "https") {
+            val relayUri = runCatching { URI(relay) }.getOrNull()
+            val isLocalHttp = allowLocalHttp && relayUri?.scheme == "http" && relayUri.host in LOCAL_HOSTS
+            require(relayUri?.scheme == "https" || isLocalHttp) {
                 "O endereço do servidor precisa ser https."
             }
             require(MAILBOX_ID.matches(mailbox)) { "Código de pareamento inválido." }

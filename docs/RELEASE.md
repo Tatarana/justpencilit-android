@@ -46,7 +46,8 @@ versão, suba `versionCode` (sempre +1) e `versionName` em `app/build.gradle.kts
 
 ## Pendências antes da primeira versão
 
-- Ícone e fonte definitivos (os atuais são provisórios).
+- Fonte definitiva (a manuscrita atual é a cursiva do sistema). O ícone já é o
+  definitivo (proposta B de `design/icon/icones.html`).
 - A release usa R8 (`isMinifyEnabled = true`, de ~31 MB para ~4 MB). As regras
   do protocolo de sincronização estão em `app/proguard-rules.pro`. **Antes de
   cada versão, teste a release minificada de verdade**: parear, gravar,

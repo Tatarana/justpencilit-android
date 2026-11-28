@@ -1,0 +1,61 @@
+# A cada push e pull request: testes da JVM (com Robolectric), lint e as
+# builds de debug e de release (minificada). E o teste de ponta a ponta com o
+# relay e o simulador do iPad de verdade, baixando o repositório do relay.
+name: Build e testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # `secrets` não pode ir direto num `if` de passo; vai por aqui.
+      HAS_RELAY_TOKEN: ${{ secrets.RELAY_REPO_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # O relay é privado: o checkout dele precisa de um token com leitura
+      # (secret RELAY_REPO_TOKEN). Sem o secret, o teste de ponta a ponta é
+      # pulado e o resto roda igual.
+      - name: Baixar o relay (para o teste de ponta a ponta)
+        if: env.HAS_RELAY_TOKEN == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: Tatarana/justpencilit-relay
+          token: ${{ secrets.RELAY_REPO_TOKEN }}
+          path: relay
+      - uses: actions/setup-node@v4
+        if: env.HAS_RELAY_TOKEN == 'true'
+        with:
+          node-version: 24
+      - name: Instalar o relay
+        if: env.HAS_RELAY_TOKEN == 'true'
+        working-directory: relay
+        run: npm ci
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Testes, lint e builds
+        run: |
+          RELAY_ARG=""
+          if [ -d relay ]; then RELAY_ARG="-PrelayRepo=relay"; fi
+          ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease $RELAY_ARG
+
+      - name: Relatórios (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios
+          path: |
+            app/build/reports/
+            app/build/test-results/

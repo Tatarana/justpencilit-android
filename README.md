@@ -48,6 +48,23 @@ emulador Android aberto:
    no simulador, ganha uma transcrição "[simulado]" em poucos segundos e o texto
    volta pro celular. `ipad-sim -- delete <id>` testa a exclusão no sentido inverso.
 
+## Testes
+
+```
+./gradlew testDebugUnitTest                                   # JVM + Robolectric
+./gradlew testDebugUnitTest -PrelayRepo=../justpencilit-relay # + ponta a ponta
+```
+
+- **JVM com Robolectric:** cifra (com os vetores do protocolo), código de
+  pareamento, formato dos pacotes, busca da estante, migração do banco desde o
+  v1 e a lógica da sincronização com um transporte falso.
+- **Ponta a ponta** (`RelayEndToEndTest`): o código Kotlin de verdade do celular
+  contra o relay de verdade (`wrangler dev`) e o simulador do iPad. Precisa do
+  repositório do relay ao lado, com `npm install` feito.
+- **CI** (`.github/workflows/build.yml`): roda tudo a cada push. O ponta a
+  ponta só roda se o secret `RELAY_REPO_TOKEN` (um token com leitura do repo
+  privado do relay) estiver configurado no repositório; sem ele, é pulado.
+
 ## Roadmap
 
 | Fase | Entrega |

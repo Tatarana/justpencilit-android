@@ -60,6 +60,17 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    testOptions {
+        // Robolectric: Room, SharedPreferences e Context de verdade na JVM.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Teste de ponta a ponta com o relay e o simulador do iPad de
+            // verdade (RelayEndToEndTest). Só roda com
+            //   ./gradlew testDebugUnitTest -PrelayRepo=../justpencilit-relay
+            it.systemProperty("relayRepo", project.findProperty("relayRepo")?.toString() ?: "")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -69,6 +80,11 @@ android {
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
+
+// Os esquemas exportados pelo Room viram assets da build de DEBUG (só ela),
+// para o MigrationTestHelper dos testes (Robolectric usa os assets da
+// variante) criar o banco v1 e migrar até a versão atual. A release não leva.
+android.sourceSets.getByName("debug").assets.srcDir("$projectDir/schemas")
 
 dependencies {
     implementation(libs.androidx.core.ktx)
@@ -105,4 +121,8 @@ dependencies {
     implementation(libs.androidx.fragment.ktx)
 
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.room.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
 }

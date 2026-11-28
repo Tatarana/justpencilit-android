@@ -4,6 +4,7 @@ import com.tatarana.justpencilit.sync.DeviceInfoDto
 import com.tatarana.justpencilit.sync.InboxManifest
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.PulledSnapshot
+import com.tatarana.justpencilit.sync.RelayCredentials
 import com.tatarana.justpencilit.sync.SnapshotDto
 import com.tatarana.justpencilit.sync.SyncJson
 import com.tatarana.justpencilit.sync.SyncTransport
@@ -19,9 +20,16 @@ import java.io.File
  *   device/info                        nome e id deste celular, logo depois de parear
  *   snapshot/manifest                  o que o iPad devolve (seções, transcrições, exclusões)
  */
-class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
+class RelaySyncTransport(
+    private val isPaired: () -> Boolean,
+    /** As chaves do pareamento. Uma função (e não o PairingStore) para os
+     *  testes da JVM rodarem este código de verdade, sem o Keystore. */
+    private val credentials: () -> RelayCredentials?,
+) : SyncTransport {
 
-    override suspend fun isReachable(): Boolean = pairing.isPaired
+    constructor(pairing: PairingStore) : this(pairing::isPaired::get, pairing::credentials)
+
+    override suspend fun isReachable(): Boolean = isPaired()
 
     override suspend fun announce(info: DeviceInfoDto) {
         val session = session()
@@ -72,7 +80,7 @@ class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
     private class Session(val client: RelayClient, val encKey: ByteArray)
 
     private fun session(): Session {
-        val creds = checkNotNull(pairing.credentials()) { "Caderneta não pareada" }
+        val creds = checkNotNull(credentials()) { "Caderneta não pareada" }
         val keys = RelayCrypto.deriveKeys(creds.masterKey, creds.mailboxId)
         return Session(RelayClient(creds.relayUrl, creds.mailboxId, keys.token), keys.encKey)
     }

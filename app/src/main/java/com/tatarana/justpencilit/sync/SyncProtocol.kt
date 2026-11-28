@@ -73,6 +73,32 @@ data class DeviceInfoDto(
     val deviceName: String,
 )
 
+/**
+ * Fase 3, em `share/<id>.json` (e a foto em `share/<id>.jpg`): algo
+ * compartilhado de outro app. Fica fora de `inbox/` de propósito: um iPad que
+ * ainda não sabe ler isto nem olha para lá, e as fitas seguem normais.
+ */
+const val SHARE_PROTOCOL_VERSION = 1
+
+@Serializable
+data class ShareItemDto(
+    val protocolVersion: Int = SHARE_PROTOCOL_VERSION,
+    /** "note" (texto/link → post-it) ou "photo" (foto → página). */
+    val kind: String,
+    val id: String,
+    val createdAt: Long,
+    val deviceId: String,
+    val deviceName: String,
+    /** O texto do post-it, ou a legenda da foto. */
+    val text: String? = null,
+    /** Só em "photo": onde está a imagem (JPEG, cifrada com essa chave como AAD). */
+    val imageKey: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    /** Seção do iPad escolhida no celular; `null` = caixa de entrada do iPad. */
+    val sectionId: String? = null,
+)
+
 /** iPad → celular: cópia de leitura + retorno do que o iPad processou. */
 @Serializable
 data class SnapshotDto(

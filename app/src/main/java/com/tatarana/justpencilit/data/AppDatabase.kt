@@ -25,8 +25,8 @@ class Converters {
 }
 
 @Database(
-    entities = [AudioMemo::class, SnapshotSection::class, SnapshotPage::class, PinnedNotebook::class],
-    version = 3,
+    entities = [AudioMemo::class, SnapshotSection::class, SnapshotPage::class, PinnedNotebook::class, ShareItem::class],
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -34,11 +34,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun audioMemoDao(): AudioMemoDao
     abstract fun snapshotSectionDao(): SnapshotSectionDao
     abstract fun shelfDao(): ShelfDao
+    abstract fun shareDao(): ShareDao
 
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "caderneta.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         /** v2: exclusões que precisam subir pro iPad (protocolo v1). */
@@ -60,6 +61,17 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_pages_sectionId` ON `snapshot_pages` (`sectionId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_pages_notebookId` ON `snapshot_pages` (`notebookId`)")
                 db.execSQL("CREATE TABLE IF NOT EXISTS `pinned_notebooks` (`notebookId` TEXT NOT NULL, PRIMARY KEY(`notebookId`))")
+            }
+        }
+
+        /** v4: o que foi compartilhado de outros apps, esperando pra subir (fase 3). */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `share_items` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `text` TEXT, " +
+                        "`imageFileName` TEXT, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, " +
+                        "`sectionId` TEXT, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))"
+                )
             }
         }
     }

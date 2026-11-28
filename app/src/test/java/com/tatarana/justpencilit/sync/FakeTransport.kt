@@ -32,5 +32,14 @@ class FakeTransport : SyncTransport {
         return if (current.version != null && current.version == knownVersion) null else current
     }
 
+    val shares = mutableListOf<ShareItemDto>()
+    val shareImages = mutableListOf<ByteArray>()
+
+    override suspend fun pushShare(item: ShareItemDto, image: File?) {
+        failNextWith?.let { failNextWith = null; throw it }
+        shares += item
+        image?.let { shareImages += it.readBytes() }
+    }
+
     override suspend fun fetchPageImage(imageKey: String): ByteArray? = images[imageKey]
 }

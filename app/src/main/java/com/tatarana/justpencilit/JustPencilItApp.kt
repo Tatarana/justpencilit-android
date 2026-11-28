@@ -7,6 +7,7 @@ import com.tatarana.justpencilit.data.AppDatabase
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
 import com.tatarana.justpencilit.data.PageImageStore
+import com.tatarana.justpencilit.data.ShareRepository
 import com.tatarana.justpencilit.data.ShelfRepository
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
@@ -66,7 +67,10 @@ class AppContainer(context: Context) {
     // Pelo relay na Cloudflare — ver docs/SYNC_PROTOCOL.md.
     private val transport = RelaySyncTransport(pairingStore)
     val shelfRepository = ShelfRepository(database.shelfDao(), PageImageStore(appContext), transport)
-    val syncManager = SyncManager(memoRepository, transport, audioStore, pairingStore, shelfRepository)
+    val shareRepository = ShareRepository(appContext, database.shareDao()) {
+        if (pairingStore.isPaired) syncScheduler.requestSoon()
+    }
+    val syncManager = SyncManager(memoRepository, transport, audioStore, pairingStore, shelfRepository, shareRepository)
 }
 
 val Context.appContainer: AppContainer

@@ -73,7 +73,9 @@ fun FitotecaScreen(
     viewModel: FitotecaViewModel = viewModel(factory = FitotecaViewModel.Factory),
 ) {
     val memos by viewModel.memos.collectAsStateWithLifecycle()
-    val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
+    val pendingMemos by viewModel.pendingCount.collectAsStateWithLifecycle()
+    val pendingShares by viewModel.pendingShares.collectAsStateWithLifecycle()
+    val pending = pendingMemos + pendingShares
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val isPaired by viewModel.isPaired.collectAsStateWithLifecycle()
     var savedCount by remember { mutableIntStateOf(0) }
@@ -224,7 +226,7 @@ fun FitotecaScreen(
 private fun SyncBanner(isPaired: Boolean, pending: Int, onClick: () -> Unit) {
     val text = when {
         !isPaired && pending > 0 ->
-            "Caderneta ainda não pareada com o iPad. ${plural(pending)} guardada(s) aqui até lá."
+            "Caderneta ainda não pareada com o iPad. ${plural(pending)} guardado(s) aqui até lá."
         !isPaired -> "Caderneta ainda não pareada com o iPad. Toque pra parear."
         pending > 0 -> "${plural(pending)} esperando pra subir pro iPad. Vai assim que houver internet."
         else -> return
@@ -242,7 +244,7 @@ private fun SyncBanner(isPaired: Boolean, pending: Int, onClick: () -> Unit) {
     }
 }
 
-private fun plural(n: Int) = if (n == 1) "1 fita" else "$n fitas"
+private fun plural(n: Int) = if (n == 1) "1 envio" else "$n envios"
 
 @Composable
 private fun EmptyShelf(modifier: Modifier = Modifier) {

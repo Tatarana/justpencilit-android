@@ -7,6 +7,7 @@
     <string name="recording_channel_name">Gravação</string>
     <string name="recording_notification_title">Gravando uma ideia</string>
     <string name="recording_notification_text">Toque pra voltar à fita</string>
+    <string name="share_label">Mandar pro iPad</string>
     <string name="widget_record">Gravar ideia</string>
     <string name="widget_description">Um toque e já está gravando</string>
     <string name="widget_status_empty">Toque pra gravar</string>

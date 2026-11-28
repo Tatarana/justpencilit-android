@@ -27,6 +27,7 @@ class MigrationTest {
 
     @Test
     fun `v1 migra até a versão atual sem perder fitas`() {
+        // (cria v1, migra até v4: fitas → exclusões → estante → envios)
         helper.createDatabase(DB, 1).use { db ->
             db.execSQL(
                 "INSERT INTO audio_memos (id, title, createdAt, durationMs, audioFileName, transcript, " +
@@ -35,7 +36,9 @@ class MigrationTest {
             )
         }
 
-        val db = helper.runMigrationsAndValidate(DB, 3, true, AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+        val db = helper.runMigrationsAndValidate(
+            DB, 4, true, AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4,
+        )
 
         db.query("SELECT title, deletedAt FROM audio_memos WHERE id = 'A'").use { c ->
             c.moveToFirst()

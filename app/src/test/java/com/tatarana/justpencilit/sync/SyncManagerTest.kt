@@ -7,6 +7,7 @@ import com.tatarana.justpencilit.data.AppDatabase
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
 import com.tatarana.justpencilit.data.PageImageStore
+import com.tatarana.justpencilit.data.ShareRepository
 import com.tatarana.justpencilit.data.ShelfRepository
 import com.tatarana.justpencilit.data.SyncState
 import com.tatarana.justpencilit.data.TranscriptionStatus
@@ -39,6 +40,7 @@ class SyncManagerTest {
     private lateinit var pairing: PairingStore
     private lateinit var audio: AudioStore
     private lateinit var transport: FakeTransport
+    private lateinit var shares: ShareRepository
     private lateinit var sync: SyncManager
     private var localChanges = 0
 
@@ -51,7 +53,8 @@ class SyncManagerTest {
         transport = FakeTransport()
         shelf = ShelfRepository(db.shelfDao(), PageImageStore(context), transport)
         pairing = PairingStore(context)
-        sync = SyncManager(memos, transport, audio, pairing, shelf)
+        shares = ShareRepository(context, db.shareDao())
+        sync = SyncManager(memos, transport, audio, pairing, shelf, shares)
     }
 
     @After
@@ -191,6 +194,32 @@ class SyncManagerTest {
 
         // Nada se perdeu: a fita continua pendente.
         assertEquals(1, memos.pendingCountNow())
+    }
+
+    @Test
+    fun `texto compartilhado sobe como post-it e sai do celular`() = runTest {
+        shares.enqueueText("  https://exemplo.com/artigo  ", sectionId = "S")
+        assertEquals(1, shares.pending().size)
+
+        sync.syncNow()
+        val sent = transport.shares.single()
+        assertEquals("note", sent.kind)
+        assertEquals("https://exemplo.com/artigo", sent.text)
+        assertEquals("S", sent.sectionId)
+        assertNull(sent.imageKey)
+        assertTrue(shares.pending().isEmpty())
+    }
+
+    @Test
+    fun `envio que falha fica guardado para a próxima`() = runTest {
+        shares.enqueueText("ideia", sectionId = null)
+        transport.failNextWith = null
+        // A falha vem no primeiro envio (announce): nada sai do celular.
+        transport.failNextWith = TransportUnavailableException(IOException("sem rede"))
+        assertEquals(SyncStatus.Unreachable, sync.syncNow())
+        assertEquals(1, shares.pending().size)
+        sync.syncNow()
+        assertTrue(shares.pending().isEmpty())
     }
 
     @Test

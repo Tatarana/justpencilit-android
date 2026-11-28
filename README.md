@@ -27,6 +27,9 @@ ele não tenta ser um editor menor.
   [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). Sincroniza também em
   segundo plano (WorkManager), e apagar uma fita aqui apaga no iPad, e vice-versa.
 
+- **Mandar pro iPad (fase 3).** Em qualquer app, Compartilhar → Mandar pro
+  iPad: um texto ou link vira post-it e uma foto vira página (sem os
+  metadados de localização). Dá para escolher a seção.
 - **Mascote.** O lapizinho do iPad espia do canto da fitoteca: escuta enquanto
   você grava, comemora cada fita guardada e solta uma frase quando é tocado.
 - **Estante de leitura (fase 2).** Os cadernos do iPad, só para ler: páginas
@@ -70,8 +73,8 @@ emulador Android aberto:
 | Fase | Entrega |
 |---|---|
 | **1. MVP** | Feito nos três lados. Falta compilar e testar o iPad |
-| **2. Leitura** | Android (com trava) e simulador prontos. Falta o iPad gerar as imagens das páginas |
-| **3. Ponte** | Foto vira página (scanner ML Kit), compartilhar de outros apps vira post-it no iPad |
+| **2. Leitura** | Feito nos três lados (o iPad ainda sem compilar) |
+| **3. Ponte** | Android e simulador prontos (compartilhar → post-it/página). Falta o iPad criar os post-its e páginas |
 
 ## Stack
 

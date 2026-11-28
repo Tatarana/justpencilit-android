@@ -24,6 +24,9 @@ interface SyncTransport {
      */
     suspend fun pullSnapshot(knownVersion: String?): PulledSnapshot?
 
+    /** Fase 3: sobe algo compartilhado ([image] antes do JSON, como as fitas). */
+    suspend fun pushShare(item: ShareItemDto, image: File?)
+
     /** v2: a imagem de uma página da estante, já decifrada; `null` se não existe mais. */
     suspend fun fetchPageImage(imageKey: String): ByteArray?
 }

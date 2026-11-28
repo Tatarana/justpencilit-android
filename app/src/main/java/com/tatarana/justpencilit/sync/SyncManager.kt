@@ -4,7 +4,9 @@ import android.os.Build
 import android.util.Log
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
+import com.tatarana.justpencilit.data.ShareRepository
 import com.tatarana.justpencilit.data.ShelfRepository
+import com.tatarana.justpencilit.sync.relay.RelaySyncTransport
 import com.tatarana.justpencilit.data.SyncState
 import com.tatarana.justpencilit.sync.relay.RelayHttpException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,6 +33,7 @@ class SyncManager(
     private val audioStore: AudioStore,
     private val pairing: PairingStore,
     private val shelf: ShelfRepository,
+    private val shares: ShareRepository,
 ) {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
@@ -73,6 +76,7 @@ class SyncManager(
             transport.pushInbox(manifest, files)
             pending.forEach { repository.markSynced(it) }
         }
+        pushShares()
         pullAndApply()
             ?: run {
                 // Cadernos guardados offline: baixa as páginas que faltam.
@@ -94,6 +98,26 @@ class SyncManager(
     } catch (e: Exception) {
         Log.w("SyncManager", "Sincronização falhou", e)
         SyncStatus.Failed(e.message ?: "Erro desconhecido")
+    }
+
+    /** Fase 3: o que foi compartilhado de outros apps. Cada um sai daqui depois de subir. */
+    private suspend fun pushShares() {
+        for (item in shares.pending()) {
+            val dto = ShareItemDto(
+                kind = item.kind,
+                id = item.id,
+                createdAt = item.createdAt,
+                deviceId = pairing.deviceId,
+                deviceName = Build.MODEL,
+                text = item.text,
+                imageKey = item.imageFileName?.let { RelaySyncTransport.shareImageKey(item.id) },
+                width = item.width.takeIf { it > 0 },
+                height = item.height.takeIf { it > 0 },
+                sectionId = item.sectionId,
+            )
+            transport.pushShare(dto, shares.imageFile(item))
+            shares.markSent(item)
+        }
     }
 
     /** `null` se correu bem; senão, o status de erro. */

@@ -54,6 +54,25 @@
             android:exported="false"
             android:foregroundServiceType="microphone" />
 
+        <!-- Fase 3: "Compartilhar → Caderneta" em qualquer app. Texto e links
+             viram post-it no iPad; fotos viram página. -->
+        <activity
+            android:name=".share.ShareActivity"
+            android:exported="true"
+            android:label="@string/share_label"
+            android:theme="@style/Theme.JustPencilIt">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
         <!-- Widget "Gravar ideia" na tela inicial. -->
         <receiver
             android:name=".widget.RecordWidgetProvider"

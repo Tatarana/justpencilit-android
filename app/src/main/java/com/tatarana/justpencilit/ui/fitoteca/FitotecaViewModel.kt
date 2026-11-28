@@ -9,6 +9,7 @@ import com.tatarana.justpencilit.JustPencilItApp
 import com.tatarana.justpencilit.audio.MemoRecorder
 import com.tatarana.justpencilit.data.AudioMemo
 import com.tatarana.justpencilit.data.MemoRepository
+import com.tatarana.justpencilit.data.ShareRepository
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +23,7 @@ class FitotecaViewModel(
     private val recorder: MemoRecorder,
     private val syncManager: SyncManager,
     pairing: PairingStore,
+    shares: ShareRepository,
 ) : ViewModel() {
 
     val memos: StateFlow<List<AudioMemo>> = repository.memos()
@@ -31,6 +33,9 @@ class FitotecaViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val recording: StateFlow<MemoRecorder.State> = recorder.state
+
+    val pendingShares: StateFlow<Int> = shares.pendingCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     val isPaired: StateFlow<Boolean> = pairing.info
         .map { it != null }
@@ -51,7 +56,7 @@ class FitotecaViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val c = (this[APPLICATION_KEY] as JustPencilItApp).container
-                FitotecaViewModel(c.memoRepository, c.recorder, c.syncManager, c.pairingStore)
+                FitotecaViewModel(c.memoRepository, c.recorder, c.syncManager, c.pairingStore, c.shareRepository)
             }
         }
     }

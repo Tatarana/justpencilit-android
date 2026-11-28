@@ -5,6 +5,7 @@ import com.tatarana.justpencilit.sync.InboxManifest
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.PulledSnapshot
 import com.tatarana.justpencilit.sync.RelayCredentials
+import com.tatarana.justpencilit.sync.ShareItemDto
 import com.tatarana.justpencilit.sync.SnapshotDto
 import com.tatarana.justpencilit.sync.SyncJson
 import com.tatarana.justpencilit.sync.SyncTransport
@@ -18,6 +19,7 @@ import java.io.File
  *   inbox/<memoId>.m4a                 áudio de uma fita nova
  *   inbox/<memoId>-<updatedAt>.json    dados da fita — sobe por último, é o "pronto"
  *   device/info                        nome e id deste celular, logo depois de parear
+ *   share/<id>.jpg e share/<id>.json   algo compartilhado de outro app (fase 3)
  *   snapshot/manifest                  o que o iPad devolve (seções, transcrições, exclusões)
  */
 class RelaySyncTransport(
@@ -71,6 +73,19 @@ class RelaySyncTransport(
         return PulledSnapshot(snapshot, fetched.etag)
     }
 
+    override suspend fun pushShare(item: ShareItemDto, image: File?) {
+        val session = session()
+        if (image != null) {
+            val key = requireNotNull(item.imageKey) { "foto sem imageKey: ${item.id}" }
+            session.client.put(key, image.length() + RelayCrypto.OVERHEAD) { out ->
+                RelayCrypto.sealTo(out, session.encKey, key) { plain -> image.inputStream().use { it.copyTo(plain) } }
+            }
+        }
+        val key = shareKey(item.id)
+        val sealed = RelayCrypto.seal(session.encKey, key, SyncJson.encodeToString(ShareItemDto.serializer(), item).encodeToByteArray())
+        session.client.put(key, sealed.size.toLong()) { it.write(sealed) }
+    }
+
     override suspend fun fetchPageImage(imageKey: String): ByteArray? {
         val session = session()
         val blob = session.client.get(imageKey) ?: return null
@@ -90,5 +105,7 @@ class RelaySyncTransport(
         const val DEVICE_INFO_KEY = "device/info"
         fun audioKey(memoId: String) = "inbox/$memoId.m4a"
         fun itemKey(memoId: String, updatedAt: Long) = "inbox/$memoId-$updatedAt.json"
+        fun shareKey(id: String) = "share/$id.json"
+        fun shareImageKey(id: String) = "share/$id.jpg"
     }
 }

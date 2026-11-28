@@ -4,6 +4,7 @@ import com.tatarana.justpencilit.sync.DeviceInfoDto
 import com.tatarana.justpencilit.sync.InboxItemDto
 import com.tatarana.justpencilit.sync.InboxManifest
 import com.tatarana.justpencilit.sync.RelayCredentials
+import com.tatarana.justpencilit.sync.ShareItemDto
 import kotlinx.coroutines.runBlocking
 import org.junit.AfterClass
 import org.junit.Assert.assertArrayEquals
@@ -146,7 +147,24 @@ class RelayEndToEndTest {
         // 6. Nada mudou: o relay responde 304 e o celular não baixa nada.
         assertNull(transport.pullSnapshot(knownVersion = pulled.version))
 
-        // 7. Apagar no celular apaga no "iPad".
+        // 7. Fase 3: um link e uma foto compartilhados de outros apps.
+        transport.pushShare(
+            ShareItemDto(kind = "note", id = "NOTA-E2E", createdAt = 5_000, deviceId = "PIXEL-E2E", deviceName = "Pixel de teste", text = "https://exemplo.com"),
+            image = null,
+        )
+        val foto = File.createTempFile("foto", ".jpg").apply { writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 1, 2, 3)) }
+        transport.pushShare(
+            ShareItemDto(
+                kind = "photo", id = "FOTO-E2E", createdAt = 6_000, deviceId = "PIXEL-E2E", deviceName = "Pixel de teste",
+                text = "lousa", imageKey = RelaySyncTransport.shareImageKey("FOTO-E2E"), width = 3, height = 2,
+            ),
+            image = foto,
+        )
+        assertTrue(sim("sync").contains("2 compartilhado(s)"))
+        assertArrayEquals(foto.readBytes(), File(simDir, ".ipad-sim/share/FOTO-E2E.jpg").readBytes())
+        assertTrue(sim("list").contains("https://exemplo.com"))
+
+        // 8. Apagar no celular apaga no "iPad".
         transport.pushInbox(manifest.copy(items = listOf(item.copy(isNew = false, updatedAt = 4_000, isDeleted = true))), emptyMap())
         assertTrue(sim("sync").contains("1 apagada(s) pelo celular"))
         assertTrue(sim("list").contains("Nenhuma fita"))

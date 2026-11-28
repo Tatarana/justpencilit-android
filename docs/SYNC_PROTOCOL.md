@@ -48,10 +48,10 @@ Até aqui as mudanças só acrescentaram campos opcionais, então v1 lê v0.
 | 0 | Primeira versão. |
 | 1 | Exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`), `device/info`, um celular por caixa com vários celulares por iPad. |
 | 2 (só snapshot) | `pages`: a estante de leitura (fase 2). |
+| `share/` v1 | Fase 3: compartilhar de outros apps (pacote novo, com versão própria). |
 
-Hoje: o celular **escreve v1** (caixa de entrada e `device/info`) e **lê
-snapshot até v2**. O iPad escreve snapshot v1 até implementar as páginas;
-quando implementar, passa a escrever v2.
+Hoje: o celular **escreve v1** (caixa de entrada, `device/info` e `share/`) e
+**lê snapshot até v2**. O iPad escreve **snapshot v2**, com as páginas.
 
 ## Celular → iPad: `InboxManifest`
 
@@ -157,21 +157,61 @@ protegidos**:
 - Página que some do snapshot (ou muda de revisão) tem a imagem velha apagada.
 - O celular nunca edita uma página.
 
-**No iPad (a implementar)**
+**No iPad** (`Storage/PageImageRenderer.swift` e `RelaySync.publishPageImages`)
 
-1. Para cada página de caderno não protegido, gerar a imagem quando ela
-   muda: o desenho do `PKDrawing` sobre o fundo da página (pauta,
-   quadriculado…), em JPEG com qualidade ~0,7 e no máximo ~1600 px no lado
-   maior. É o mesmo desenho que o `PDFExportService` já faz por página.
-2. `rev` pode ser o `updatedAt` da página em milissegundos.
-3. Ordem de escrita (PROTOCOL.md §5.1 do relay): sobe as imagens novas →
+1. A imagem da página é o papel (cor, pauta, margem) com o desenho do
+   `PKDrawing` por cima, em JPEG 0,7 com no máximo 1600 px no lado maior — a
+   mesma técnica do `PDFExportService`.
+2. `rev` é o `updatedAt` da página em milissegundos.
+3. **Aos poucos:** no máximo 12 imagens novas por rodada com o app aberto
+   (4 em segundo plano). O manifest só cita páginas cuja imagem já está no
+   relay, então a estante do celular vai enchendo rodada a rodada, sem travar
+   o iPad na primeira sincronização.
+4. Ordem de escrita (PROTOCOL.md §5.1 do relay): sobe as imagens novas →
    sobe o `snapshot/manifest` v2 → na **rodada seguinte**, apaga as imagens que
    o manifest anterior usava e o novo não usa mais.
-4. Página de caderno que fica protegido sai do snapshot, e a imagem dela é
+5. Página de caderno que fica protegido sai do snapshot, e a imagem dela é
    apagada do relay na rodada seguinte.
 
-O simulador do iPad (`tools/ipad-sim` no repo do relay) já faz tudo isso com
-4 páginas de teste: dá para testar a estante sem iPad.
+O simulador do iPad (`tools/ipad-sim` no repo do relay) faz o mesmo com 4
+páginas de teste: dá para testar a estante sem iPad.
+
+## Fase 3: compartilhar de outros apps (`share/`)
+
+Em qualquer app do Android, **Compartilhar → Mandar pro iPad**:
+
+- **texto ou link** vira um **post-it** no iPad;
+- **foto** vira uma **página** no iPad (com a legenda, se houver).
+
+No celular dá para escolher uma seção do iPad (opcional). A foto é reduzida
+para no máximo 2048 px e regravada em JPEG, o que **remove os metadados**
+(localização do GPS, modelo da câmera). Depois de subir, a cópia do celular é
+apagada: o iPad passa a ser o dono.
+
+```json
+{ "protocolVersion": 1, "kind": "photo", "id": "C3F1…", "createdAt": 1764111000000,
+  "deviceId": "8F0C…", "deviceName": "Pixel 8",
+  "text": "lousa da reunião", "imageKey": "share/C3F1….jpg",
+  "width": 2048, "height": 1536, "sectionId": null }
+```
+
+| Chave | Conteúdo (cifrado) |
+|---|---|
+| `share/<id>.jpg` | a foto (só em `kind: "photo"`), sobe primeiro |
+| `share/<id>.json` | `ShareItemDto`, sobe por último: é o "pronto" |
+
+- **Fora de `inbox/` de propósito:** um iPad que ainda não conhece a fase 3
+  nem lista `share/`, então as fitas continuam funcionando normalmente.
+- O iPad processa cada `.json` e apaga os dois arquivos. Uma foto cujo `.jpg`
+  ainda não chegou fica esperando.
+- `sectionId` nulo: vai para uma caixa de entrada do iPad.
+
+**No iPad (a implementar):** o iPad ainda não tem post-its. Duas opções:
+(a) um modelo novo de post-it, mostrado por cima da página ou numa lista
+"Do celular"; (b) mais simples: o texto vira uma página com o texto
+digitado como fundo. A foto vira uma página nova na seção escolhida, com a
+imagem como fundo da página e o desenho por cima — o mesmo caminho de um
+scanner de documentos. O simulador já recebe e guarda os dois tipos.
 
 ## Transporte: relay na Cloudflare
 
@@ -206,6 +246,7 @@ vários celulares pareados; desparear um não afeta os outros.
 | `inbox/<memoId>-<updatedAt>.json` | celular | `InboxManifest` com **um** item |
 | `snapshot/manifest` | iPad | `SnapshotDto` |
 | `snapshot/pages/<pageId>-<rev>.jpg` | iPad | imagem de uma página (v2) |
+| `share/<id>.jpg`, `share/<id>.json` | celular | algo compartilhado de outro app (fase 3) |
 
 - **Ordem no celular:** primeiro o `.m4a`, depois o `.json`. O `.json` é o
   sinal de "pronto".
@@ -237,6 +278,5 @@ Sem internet, nada se perde: tudo fica pendente até a próxima rodada.
 
 ## Pendências conhecidas
 
-- **Pacotes de foto** (fase 3).
-- **Páginas no iPad** (fase 2): o celular e o simulador já estão prontos; falta
-  o iPad gerar e publicar as imagens (ver "Fase 2" acima).
+- **Post-it e foto no iPad** (fase 3): o celular e o simulador estão prontos;
+  falta o iPad transformar `share/` em post-its e páginas.

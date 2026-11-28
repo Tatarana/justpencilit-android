@@ -3,8 +3,8 @@ package com.tatarana.justpencilit
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -25,10 +25,13 @@ import com.tatarana.justpencilit.ui.pairing.PairingScreen
 import com.tatarana.justpencilit.ui.shelf.NotebookScreen
 import com.tatarana.justpencilit.ui.shelf.NotebookViewModel
 import com.tatarana.justpencilit.ui.shelf.PageViewerScreen
+import com.tatarana.justpencilit.ui.shelf.ShelfGate
 import com.tatarana.justpencilit.ui.shelf.ShelfScreen
 import com.tatarana.justpencilit.ui.theme.JustPencilItTheme
 
-class MainActivity : ComponentActivity() {
+// FragmentActivity (e não ComponentActivity) porque o BiometricPrompt da
+// trava da estante precisa dela. Para o Compose, dá no mesmo.
+class MainActivity : FragmentActivity() {
 
     /** Um pedido de "gravar agora" vindo do bloco rápido ou do atalho, ainda não atendido. */
     private var recordRequested by mutableStateOf(false)
@@ -52,6 +55,13 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Saiu da tela: a estante tranca de novo (se a trava estiver ligada).
+        // Girar a tela também passa por aqui, e aí não é pra trancar.
+        if (!isChangingConfigurations) appContainer.shelfLock.lock()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -113,21 +123,25 @@ private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> 
             AboutScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.SHELF) {
-            ShelfScreen(
+            ShelfGate {
+                ShelfScreen(
                 onBack = { nav.popBackStack() },
                 onOpenNotebook = { nav.navigate(Routes.notebook(it)) },
                 onOpenPage = { notebookId, pageId -> nav.navigate(Routes.page(notebookId, pageId)) },
-            )
+                )
+            }
         }
         composable(
             Routes.NOTEBOOK,
             arguments = listOf(navArgument(NotebookViewModel.ARG_NOTEBOOK_ID) { type = NavType.StringType }),
         ) { entry ->
             val notebookId = entry.arguments?.getString(NotebookViewModel.ARG_NOTEBOOK_ID).orEmpty()
-            NotebookScreen(
-                onBack = { nav.popBackStack() },
-                onOpenPage = { nav.navigate(Routes.page(notebookId, it)) },
-            )
+            ShelfGate {
+                NotebookScreen(
+                    onBack = { nav.popBackStack() },
+                    onOpenPage = { nav.navigate(Routes.page(notebookId, it)) },
+                )
+            }
         }
         composable(
             Routes.PAGE,
@@ -136,10 +150,12 @@ private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> 
                 navArgument(NotebookViewModel.ARG_PAGE_ID) { type = NavType.StringType },
             ),
         ) { entry ->
-            PageViewerScreen(
-                startPageId = entry.arguments?.getString(NotebookViewModel.ARG_PAGE_ID).orEmpty(),
-                onBack = { nav.popBackStack() },
-            )
+            ShelfGate {
+                PageViewerScreen(
+                    startPageId = entry.arguments?.getString(NotebookViewModel.ARG_PAGE_ID).orEmpty(),
+                    onBack = { nav.popBackStack() },
+                )
+            }
         }
     }
 }

@@ -47,7 +47,9 @@ versão, suba `versionCode` (sempre +1) e `versionName` em `app/build.gradle.kts
 ## Pendências antes da primeira versão
 
 - Ícone e fonte definitivos (os atuais são provisórios).
-- Decidir se a release usa R8 (`isMinifyEnabled = true`): diminui o app, mas
-  precisa de regras para Room, kotlinx.serialization e WorkManager e de um
-  teste completo da build minificada.
+- A release usa R8 (`isMinifyEnabled = true`, de ~31 MB para ~4 MB). As regras
+  do protocolo de sincronização estão em `app/proguard-rules.pro`. **Antes de
+  cada versão, teste a release minificada de verdade**: parear, gravar,
+  sincronizar, abrir a estante. Envie o `mapping.txt`
+  (`app/build/outputs/mapping/release/`) ao Play Console para ler os erros.
 - Contato do desenvolvedor na política de privacidade.

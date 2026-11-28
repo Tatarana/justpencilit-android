@@ -229,7 +229,9 @@ vários celulares pareados; desparear um não afeta os outros.
   (gravar, renomear, etiquetar, apagar), sempre que houver internet. Uma
   rodada por vez, mesmo com a tela e o WorkManager pedindo juntos.
 - **iPad:** ao abrir o app e a cada minuto enquanto ele está aberto. Com o app
-  fechado não roda (o iOS não deixa).
+  fechado, de vez em quando pelo `BGAppRefreshTask`, quando o iOS deixar
+  (pode levar horas). Nessas rodadas o iPad só importa as fitas e publica o
+  snapshot; a transcrição espera o app abrir.
 
 Sem internet, nada se perde: tudo fica pendente até a próxima rodada.
 
@@ -238,5 +240,3 @@ Sem internet, nada se perde: tudo fica pendente até a próxima rodada.
 - **Pacotes de foto** (fase 3).
 - **Páginas no iPad** (fase 2): o celular e o simulador já estão prontos; falta
   o iPad gerar e publicar as imagens (ver "Fase 2" acima).
-- **iPad em segundo plano:** o iPad só sincroniza com o app aberto. Dá pra
-  melhorar com `BGAppRefreshTask`, mas o iOS decide quando roda.

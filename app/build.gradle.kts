@@ -41,7 +41,11 @@ android {
     buildTypes {
         release {
             releaseSigning?.let { signingConfig = it }
-            isMinifyEnabled = false
+            // R8: encolhe e ofusca. As regras do protocolo de sincronização
+            // estão em proguard-rules.pro. Testar SEMPRE a release minificada
+            // antes de publicar (sincronizar, gravar, abrir a estante).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -94,6 +98,11 @@ dependencies {
 
     // Sincronização em segundo plano (sync/SyncScheduler.kt).
     implementation(libs.androidx.work.runtime.ktx)
+
+    // Trava da estante (ui/shelf/ShelfLock.kt). O BiometricPrompt precisa de
+    // uma FragmentActivity, por isso o fragment-ktx.
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
 
     testImplementation(libs.junit)
 }

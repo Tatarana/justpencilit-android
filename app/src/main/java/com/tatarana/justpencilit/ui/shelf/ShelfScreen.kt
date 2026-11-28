@@ -30,6 +30,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import com.tatarana.justpencilit.appContainer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
@@ -44,7 +47,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.tatarana.justpencilit.data.PageSearchHit
 import com.tatarana.justpencilit.data.ShelfNotebook
 import com.tatarana.justpencilit.data.normalizeForSearch
+import com.tatarana.justpencilit.ui.components.BuddyMood
 import com.tatarana.justpencilit.ui.components.MangaPanel
+import com.tatarana.justpencilit.ui.components.PencilBuddy
 import com.tatarana.justpencilit.ui.theme.Ink
 import com.tatarana.justpencilit.ui.theme.Paper
 
@@ -151,6 +156,31 @@ private fun NotebookList(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+        item { LockToggle() }
+    }
+}
+
+/** Ligar/desligar a trava da estante (ver [ShelfLock]). */
+@Composable
+private fun LockToggle() {
+    val context = LocalContext.current
+    val lock = context.appContainer.shelfLock
+    val enabled by lock.enabled.collectAsStateWithLifecycle()
+    val available = remember { canLockShelf(context) }
+
+    MangaPanel(Modifier.fillMaxWidth().padding(top = 8.dp), shadow = 2.dp) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Trancar a estante", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (available) "Pede digital, rosto ou senha pra abrir os cadernos. As fitas continuam livres."
+                    else "Configure uma digital ou senha no celular pra poder trancar.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Ink.copy(alpha = 0.7f),
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = lock::setEnabled, enabled = available || enabled)
+        }
     }
 }
 
@@ -191,6 +221,8 @@ private fun EmptyShelf() {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         MangaPanel {
             Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PencilBuddy(mood = BuddyMood.CURIOUS, height = 80.dp)
+                Spacer(Modifier.height(8.dp))
                 Text("Estante vazia", style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(8.dp))
                 Text(

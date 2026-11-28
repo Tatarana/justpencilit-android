@@ -12,6 +12,7 @@ import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
 import com.tatarana.justpencilit.sync.SyncScheduler
 import com.tatarana.justpencilit.sync.relay.RelaySyncTransport
+import com.tatarana.justpencilit.ui.shelf.ShelfLock
 import com.tatarana.justpencilit.widget.RecordWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +61,7 @@ class AppContainer(context: Context) {
         onLocalChange = { if (pairingStore.isPaired) syncScheduler.requestSoon() },
     )
     val recorder = MemoRecorder(appContext, memoRepository, audioStore, appScope)
+    val shelfLock = ShelfLock(appContext)
 
     // Pelo relay na Cloudflare — ver docs/SYNC_PROTOCOL.md.
     private val transport = RelaySyncTransport(pairingStore)

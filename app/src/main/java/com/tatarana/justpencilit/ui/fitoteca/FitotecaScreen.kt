@@ -32,6 +32,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import com.tatarana.justpencilit.ui.components.BuddyCorner
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -73,6 +76,7 @@ fun FitotecaScreen(
     val pending by viewModel.pendingCount.collectAsStateWithLifecycle()
     val recording by viewModel.recording.collectAsStateWithLifecycle()
     val isPaired by viewModel.isPaired.collectAsStateWithLifecycle()
+    var savedCount by remember { mutableIntStateOf(0) }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -184,6 +188,16 @@ fun FitotecaScreen(
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp),
             )
+            // O lapizinho do iPad, espiando do canto: escuta enquanto você
+            // grava e comemora cada fita guardada.
+            BuddyCorner(
+                listening = recording.isRecording,
+                celebrateTrigger = savedCount,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .navigationBarsPadding()
+                    .padding(start = 12.dp, bottom = 16.dp),
+            )
         }
     }
 
@@ -192,6 +206,7 @@ fun FitotecaScreen(
             state = recording,
             onSave = {
                 viewModel.stopAndSave { memo ->
+                    if (memo != null) savedCount++
                     scope.launch {
                         snackbar.showSnackbar(
                             if (memo != null) "Fita guardada. Vai pro iPad na próxima sincronização."

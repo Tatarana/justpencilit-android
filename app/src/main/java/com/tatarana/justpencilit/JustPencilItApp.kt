@@ -6,6 +6,8 @@ import com.tatarana.justpencilit.audio.MemoRecorder
 import com.tatarana.justpencilit.data.AppDatabase
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
+import com.tatarana.justpencilit.data.PageImageStore
+import com.tatarana.justpencilit.data.ShelfRepository
 import com.tatarana.justpencilit.sync.PairingStore
 import com.tatarana.justpencilit.sync.SyncManager
 import com.tatarana.justpencilit.sync.SyncScheduler
@@ -60,7 +62,9 @@ class AppContainer(context: Context) {
     val recorder = MemoRecorder(appContext, memoRepository, audioStore, appScope)
 
     // Pelo relay na Cloudflare — ver docs/SYNC_PROTOCOL.md.
-    val syncManager = SyncManager(memoRepository, RelaySyncTransport(pairingStore), audioStore, pairingStore)
+    private val transport = RelaySyncTransport(pairingStore)
+    val shelfRepository = ShelfRepository(database.shelfDao(), PageImageStore(appContext), transport)
+    val syncManager = SyncManager(memoRepository, transport, audioStore, pairingStore, shelfRepository)
 }
 
 val Context.appContainer: AppContainer

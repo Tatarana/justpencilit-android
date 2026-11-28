@@ -63,6 +63,12 @@ class RelaySyncTransport(private val pairing: PairingStore) : SyncTransport {
         return PulledSnapshot(snapshot, fetched.etag)
     }
 
+    override suspend fun fetchPageImage(imageKey: String): ByteArray? {
+        val session = session()
+        val blob = session.client.get(imageKey) ?: return null
+        return RelayCrypto.open(session.encKey, imageKey, blob)
+    }
+
     private class Session(val client: RelayClient, val encKey: ByteArray)
 
     private fun session(): Session {

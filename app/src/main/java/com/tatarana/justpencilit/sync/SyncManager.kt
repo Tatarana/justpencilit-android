@@ -4,6 +4,7 @@ import android.os.Build
 import android.util.Log
 import com.tatarana.justpencilit.data.AudioStore
 import com.tatarana.justpencilit.data.MemoRepository
+import com.tatarana.justpencilit.data.ShelfRepository
 import com.tatarana.justpencilit.data.SyncState
 import com.tatarana.justpencilit.sync.relay.RelayHttpException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +30,7 @@ class SyncManager(
     private val transport: SyncTransport,
     private val audioStore: AudioStore,
     private val pairing: PairingStore,
+    private val shelf: ShelfRepository,
 ) {
     private val _status = MutableStateFlow<SyncStatus>(SyncStatus.Idle)
     val status: StateFlow<SyncStatus> = _status.asStateFlow()
@@ -71,7 +73,12 @@ class SyncManager(
             transport.pushInbox(manifest, files)
             pending.forEach { repository.markSynced(it) }
         }
-        pullAndApply() ?: SyncStatus.Done(pushed = pending.size, at = System.currentTimeMillis())
+        pullAndApply()
+            ?: run {
+                // Cadernos guardados offline: baixa as páginas que faltam.
+                shelf.prefetchPinned()
+                SyncStatus.Done(pushed = pending.size, at = System.currentTimeMillis())
+            }
     } catch (e: TransportUnavailableException) {
         // Sem internet ou relay fora do ar: nada de errado, tenta na próxima.
         SyncStatus.Unreachable
@@ -92,11 +99,12 @@ class SyncManager(
     /** `null` se correu bem; senão, o status de erro. */
     private suspend fun pullAndApply(): SyncStatus? {
         val pulled = transport.pullSnapshot(pairing.lastSnapshotVersion) ?: return null // nada novo
-        if (pulled.snapshot.protocolVersion > SYNC_PROTOCOL_VERSION) {
+        if (pulled.snapshot.protocolVersion > SNAPSHOT_MAX_VERSION) {
             return SyncStatus.Failed("O iPad está com uma versão mais nova do JustPencilIt. Atualize a Caderneta.")
         }
         if (pulled.snapshot.generatedAt > (pairing.lastSnapshotAt ?: Long.MIN_VALUE)) {
             repository.applySnapshot(pulled.snapshot)
+            shelf.applyPages(pulled.snapshot.pages)
             pairing.lastSnapshotAt = pulled.snapshot.generatedAt
         }
         // Só depois de aplicar: se algo falhar no meio, a próxima rodada baixa de novo.

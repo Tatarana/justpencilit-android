@@ -1,4 +1,4 @@
-# Protocolo de sincronização Caderneta ⇄ iPad — v1
+# Protocolo de sincronização Caderneta ⇄ iPad
 
 Contrato entre o JustPencilIt do iPad e a caderneta Android. O código do
 lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
@@ -30,9 +30,11 @@ lado Android está em `app/src/main/java/com/tatarana/justpencilit/sync/`.
 
 ## Versões
 
-`protocolVersion` vai em todo pacote. **Cada lado lê pacotes de versão menor
-ou igual à sua** e escreve sempre a sua. Diante de um pacote de versão maior,
-não lê, deixa o pacote onde está e mostra "atualize o app":
+`protocolVersion` vai em todo pacote, e **a versão é por tipo de pacote**:
+cada lado lê pacotes de versão menor ou igual à que conhece daquele tipo.
+Assim o snapshot pode ganhar uma versão nova (páginas, na v2) sem que um iPad
+antigo deixe de entender as fitas de um celular novo. Diante de um pacote de
+versão maior, quem lê não lê, deixa o pacote onde está e mostra "atualize o app":
 
 - **Celular:** snapshot mais novo → "O iPad está com uma versão mais nova do
   JustPencilIt. Atualize a Caderneta." Não aplica nada.
@@ -45,6 +47,11 @@ Até aqui as mudanças só acrescentaram campos opcionais, então v1 lê v0.
 |---|---|
 | 0 | Primeira versão. |
 | 1 | Exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`), `device/info`, um celular por caixa com vários celulares por iPad. |
+| 2 (só snapshot) | `pages`: a estante de leitura (fase 2). |
+
+Hoje: o celular **escreve v1** (caixa de entrada e `device/info`) e **lê
+snapshot até v2**. O iPad escreve snapshot v1 até implementar as páginas;
+quando implementar, passa a escrever v2.
 
 ## Celular → iPad: `InboxManifest`
 
@@ -119,6 +126,53 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
 - Regra por campo no celular: a transcrição é sempre a do iPad. Para o título,
   vale o do iPad, a não ser que a fita tenha edição local ainda não enviada (`DIRTY`).
 
+## Fase 2: estante de leitura (snapshot v2)
+
+O snapshot v2 traz, além do resto, as páginas dos cadernos **não
+protegidos**:
+
+```json
+"pages": [
+  { "id": "9A6E…", "notebookId": "…", "sectionId": "…", "order": 0, "rev": 3,
+    "imageKey": "snapshot/pages/9A6E…-3.jpg", "width": 1668, "height": 2224,
+    "text": "Ondas sonoras e frequência…" }
+]
+```
+
+- `rev` muda a cada edição da página no iPad, e cada revisão tem a **própria
+  chave** de imagem (`snapshot/pages/<pageId>-<rev>.jpg`). Assim o celular
+  sabe que a imagem que tem ficou velha só comparando a chave.
+- `text` é o que o Live Text do iPad reconheceu na página (o OCR que o iPad
+  já faz para a busca dele). O celular guarda o texto de **todas** as páginas,
+  então a busca da estante funciona sem internet em todos os cadernos.
+- `width` e `height` em pixels, para o celular reservar o espaço da página
+  antes de a imagem chegar.
+
+**No celular**
+
+- A imagem de uma página só é baixada quando a página é aberta, e fica no
+  cache (o Android pode apagar quando faltar espaço).
+- Cadernos marcados como **"Offline"** têm todas as páginas baixadas na
+  sincronização e guardadas fora do cache.
+- Página que some do snapshot (ou muda de revisão) tem a imagem velha apagada.
+- O celular nunca edita uma página.
+
+**No iPad (a implementar)**
+
+1. Para cada página de caderno não protegido, gerar a imagem quando ela
+   muda: o desenho do `PKDrawing` sobre o fundo da página (pauta,
+   quadriculado…), em JPEG com qualidade ~0,7 e no máximo ~1600 px no lado
+   maior. É o mesmo desenho que o `PDFExportService` já faz por página.
+2. `rev` pode ser o `updatedAt` da página em milissegundos.
+3. Ordem de escrita (PROTOCOL.md §5.1 do relay): sobe as imagens novas →
+   sobe o `snapshot/manifest` v2 → na **rodada seguinte**, apaga as imagens que
+   o manifest anterior usava e o novo não usa mais.
+4. Página de caderno que fica protegido sai do snapshot, e a imagem dela é
+   apagada do relay na rodada seguinte.
+
+O simulador do iPad (`tools/ipad-sim` no repo do relay) já faz tudo isso com
+4 páginas de teste: dá para testar a estante sem iPad.
+
 ## Transporte: relay na Cloudflare
 
 O protocolo do relay (API, cifra, vetores de teste) está em
@@ -151,6 +205,7 @@ vários celulares pareados; desparear um não afeta os outros.
 | `inbox/<memoId>.m4a` | celular | áudio de uma fita nova |
 | `inbox/<memoId>-<updatedAt>.json` | celular | `InboxManifest` com **um** item |
 | `snapshot/manifest` | iPad | `SnapshotDto` |
+| `snapshot/pages/<pageId>-<rev>.jpg` | iPad | imagem de uma página (v2) |
 
 - **Ordem no celular:** primeiro o `.m4a`, depois o `.json`. O `.json` é o
   sinal de "pronto".
@@ -180,6 +235,8 @@ Sem internet, nada se perde: tudo fica pendente até a próxima rodada.
 
 ## Pendências conhecidas
 
-- **Pacotes de foto** (fase 3) e **snapshot das páginas** renderizadas (fase 2).
+- **Pacotes de foto** (fase 3).
+- **Páginas no iPad** (fase 2): o celular e o simulador já estão prontos; falta
+  o iPad gerar e publicar as imagens (ver "Fase 2" acima).
 - **iPad em segundo plano:** o iPad só sincroniza com o app aberto. Dá pra
   melhorar com `BGAppRefreshTask`, mas o iOS decide quando roda.

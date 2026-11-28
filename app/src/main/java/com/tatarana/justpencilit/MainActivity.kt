@@ -22,6 +22,10 @@ import com.tatarana.justpencilit.ui.memo.MemoDetailScreen
 import com.tatarana.justpencilit.ui.memo.MemoDetailViewModel
 import com.tatarana.justpencilit.ui.about.AboutScreen
 import com.tatarana.justpencilit.ui.pairing.PairingScreen
+import com.tatarana.justpencilit.ui.shelf.NotebookScreen
+import com.tatarana.justpencilit.ui.shelf.NotebookViewModel
+import com.tatarana.justpencilit.ui.shelf.PageViewerScreen
+import com.tatarana.justpencilit.ui.shelf.ShelfScreen
 import com.tatarana.justpencilit.ui.theme.JustPencilItTheme
 
 class MainActivity : ComponentActivity() {
@@ -69,6 +73,11 @@ private object Routes {
     const val MEMO = "memo/{${MemoDetailViewModel.ARG_MEMO_ID}}"
     const val PAIRING = "pareamento"
     const val ABOUT = "sobre"
+    const val SHELF = "estante"
+    const val NOTEBOOK = "estante/{${NotebookViewModel.ARG_NOTEBOOK_ID}}"
+    const val PAGE = "estante/{${NotebookViewModel.ARG_NOTEBOOK_ID}}/{${NotebookViewModel.ARG_PAGE_ID}}"
+    fun notebook(id: String) = "estante/$id"
+    fun page(notebookId: String, pageId: String) = "estante/$notebookId/$pageId"
     fun memo(id: String) = "memo/$id"
 }
 
@@ -86,6 +95,7 @@ private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> 
             FitotecaScreen(
                 onOpenMemo = { nav.navigate(Routes.memo(it)) },
                 onOpenPairing = { nav.navigate(Routes.PAIRING) },
+                onOpenShelf = { nav.navigate(Routes.SHELF) },
                 recordRequested = recordRequested,
                 onRecordRequestConsumed = onRecordRequestConsumed,
             )
@@ -101,6 +111,35 @@ private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> 
         }
         composable(Routes.ABOUT) {
             AboutScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.SHELF) {
+            ShelfScreen(
+                onBack = { nav.popBackStack() },
+                onOpenNotebook = { nav.navigate(Routes.notebook(it)) },
+                onOpenPage = { notebookId, pageId -> nav.navigate(Routes.page(notebookId, pageId)) },
+            )
+        }
+        composable(
+            Routes.NOTEBOOK,
+            arguments = listOf(navArgument(NotebookViewModel.ARG_NOTEBOOK_ID) { type = NavType.StringType }),
+        ) { entry ->
+            val notebookId = entry.arguments?.getString(NotebookViewModel.ARG_NOTEBOOK_ID).orEmpty()
+            NotebookScreen(
+                onBack = { nav.popBackStack() },
+                onOpenPage = { nav.navigate(Routes.page(notebookId, it)) },
+            )
+        }
+        composable(
+            Routes.PAGE,
+            arguments = listOf(
+                navArgument(NotebookViewModel.ARG_NOTEBOOK_ID) { type = NavType.StringType },
+                navArgument(NotebookViewModel.ARG_PAGE_ID) { type = NavType.StringType },
+            ),
+        ) { entry ->
+            PageViewerScreen(
+                startPageId = entry.arguments?.getString(NotebookViewModel.ARG_PAGE_ID).orEmpty(),
+                onBack = { nav.popBackStack() },
+            )
         }
     }
 }

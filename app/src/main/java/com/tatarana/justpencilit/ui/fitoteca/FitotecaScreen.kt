@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -63,6 +64,7 @@ import kotlinx.coroutines.launch
 fun FitotecaScreen(
     onOpenMemo: (String) -> Unit,
     onOpenPairing: () -> Unit,
+    onOpenShelf: () -> Unit,
     recordRequested: Boolean,
     onRecordRequestConsumed: () -> Unit,
     viewModel: FitotecaViewModel = viewModel(factory = FitotecaViewModel.Factory),
@@ -133,6 +135,9 @@ fun FitotecaScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenShelf) {
+                        Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Estante de cadernos")
+                    }
                     IconButton(onClick = onOpenPairing) {
                         Icon(Icons.Default.Settings, contentDescription = "Pareamento com o iPad")
                     }

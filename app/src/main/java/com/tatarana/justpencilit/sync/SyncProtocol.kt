@@ -13,12 +13,20 @@ import kotlinx.serialization.json.Json
  * Datas em milissegundos desde 1970 (UTC). Ids são UUIDs em maiúsculas.
  */
 /**
- * v1: exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`). As mudanças
- * só acrescentam campos com valor padrão, então um leitor v1 lê pacotes v0.
- * Regra: cada lado lê pacotes de versão menor ou igual à sua; de versão maior,
- * para e pede pra atualizar o app.
+ * Versão do que o celular ESCREVE (caixa de entrada e `device/info`).
+ * v1: exclusões nos dois sentidos (`isDeleted`, `deletedMemoIds`).
+ *
+ * A versão é por tipo de pacote: cada lado lê pacotes de versão menor ou igual
+ * à que conhece; de versão maior, para e pede pra atualizar o app. Por isso o
+ * snapshot pode subir de versão sem obrigar o iPad a entender um celular novo.
  */
 const val SYNC_PROTOCOL_VERSION = 1
+
+/**
+ * Maior versão de snapshot que o celular sabe ler.
+ * v2: `pages` — a estante de leitura (fase 2).
+ */
+const val SNAPSHOT_MAX_VERSION = 2
 const val KIND_AUDIO_MEMO = "audio_memo"
 
 val SyncJson = Json {
@@ -75,6 +83,28 @@ data class SnapshotDto(
     val memoUpdates: List<MemoUpdateDto>,
     /** v1: fitas deste celular que foram apagadas no iPad. */
     val deletedMemoIds: List<String> = emptyList(),
+    /** v2: páginas dos cadernos não protegidos, para a estante de leitura. */
+    val pages: List<PageDto> = emptyList(),
+)
+
+/**
+ * v2: uma página de caderno, só para ler. A imagem fica no relay em
+ * [imageKey] (cifrada com essa chave como AAD) e só é baixada quando a página
+ * é aberta, ou antes se o caderno estiver guardado offline.
+ */
+@Serializable
+data class PageDto(
+    val id: String,
+    val notebookId: String,
+    val sectionId: String,
+    val order: Int,
+    /** Muda a cada edição no iPad. A imagem de cada revisão tem chave própria. */
+    val rev: Long,
+    val imageKey: String,
+    val width: Int,
+    val height: Int,
+    /** Texto reconhecido pelo iPad (Live Text), para a busca. */
+    val text: String? = null,
 )
 
 @Serializable

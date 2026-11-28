@@ -25,25 +25,41 @@ class Converters {
 }
 
 @Database(
-    entities = [AudioMemo::class, SnapshotSection::class],
-    version = 2,
+    entities = [AudioMemo::class, SnapshotSection::class, SnapshotPage::class, PinnedNotebook::class],
+    version = 3,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun audioMemoDao(): AudioMemoDao
     abstract fun snapshotSectionDao(): SnapshotSectionDao
+    abstract fun shelfDao(): ShelfDao
 
     companion object {
         fun build(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "caderneta.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .build()
 
         /** v2: exclusões que precisam subir pro iPad (protocolo v1). */
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE audio_memos ADD COLUMN deletedAt INTEGER")
+            }
+        }
+
+        /** v3: estante de leitura (fase 2) — páginas e cadernos guardados offline. */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `snapshot_pages` (`id` TEXT NOT NULL, `notebookId` TEXT NOT NULL, " +
+                        "`sectionId` TEXT NOT NULL, `order` INTEGER NOT NULL, `rev` INTEGER NOT NULL, " +
+                        "`imageKey` TEXT NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, " +
+                        "`text` TEXT, `searchText` TEXT NOT NULL, PRIMARY KEY(`id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_pages_sectionId` ON `snapshot_pages` (`sectionId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_snapshot_pages_notebookId` ON `snapshot_pages` (`notebookId`)")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `pinned_notebooks` (`notebookId` TEXT NOT NULL, PRIMARY KEY(`notebookId`))")
             }
         }
     }

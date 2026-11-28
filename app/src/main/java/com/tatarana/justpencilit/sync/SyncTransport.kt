@@ -23,6 +23,9 @@ interface SyncTransport {
      * do relay); `null` de volta quando não mudou ou o iPad ainda não publicou.
      */
     suspend fun pullSnapshot(knownVersion: String?): PulledSnapshot?
+
+    /** v2: a imagem de uma página da estante, já decifrada; `null` se não existe mais. */
+    suspend fun fetchPageImage(imageKey: String): ByteArray?
 }
 
 /** O snapshot e a versão dele, para pedir "só se mudou" na próxima vez. */

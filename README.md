@@ -27,6 +27,11 @@ ele não tenta ser um editor menor.
   [`docs/SYNC_PROTOCOL.md`](docs/SYNC_PROTOCOL.md). Sincroniza também em
   segundo plano (WorkManager), e apagar uma fita aqui apaga no iPad, e vice-versa.
 
+- **Estante de leitura (fase 2).** Os cadernos do iPad, só para ler: páginas
+  por seção, leitor com zoom e busca no texto de todas as páginas, que funciona
+  sem internet. Cada caderno pode ser marcado como "Offline". Aparece quando o
+  iPad publicar as páginas; até lá, o simulador do iPad publica 4 de teste.
+
 ## Testar sem iPad
 
 O repositório **justpencilit-relay** tem um simulador do iPad. Com o
@@ -44,8 +49,8 @@ emulador Android aberto:
 
 | Fase | Entrega |
 |---|---|
-| **1. MVP** | Lado do iPad: cifra do relay, QR de pareamento, importar a caixa de entrada, publicar o snapshot |
-| **2. Leitura** | Estante só de leitura: páginas renderizadas pelo iPad, busca offline e biometria |
+| **1. MVP** | Feito nos três lados. Falta compilar e testar o iPad |
+| **2. Leitura** | Android e simulador prontos. Falta o iPad gerar as imagens das páginas; trava por biometria na estante |
 | **3. Ponte** | Foto vira página (scanner ML Kit), compartilhar de outros apps vira post-it no iPad |
 
 ## Stack

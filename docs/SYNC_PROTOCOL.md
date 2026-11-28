@@ -86,7 +86,8 @@ No relay, **cada fita vai num pacote próprio**: um `InboxManifest` com um
 - `memoUpdates` traz **todas** as fitas que vieram deste celular e que o iPad
   ainda tem. O snapshot é sempre o estado completo, não uma diferença. (Cada
   celular pareado tem a própria caixa no relay, então o iPad sabe de onde veio
-  cada fita.)
+  cada fita.) Uma fita que o iPad etiquetou num caderno protegido vem sem
+  `title` e sem `transcript`, só com o status.
 - Regra por campo no celular: a transcrição é sempre a do iPad. Para o título,
   vale o do iPad, a não ser que a fita tenha edição local ainda não enviada (`DIRTY`).
 
@@ -123,7 +124,9 @@ específico destes dois apps.
   `isNew: true` cujo `.m4a` não existe é ignorado até o áudio chegar.
 - **Por que um `.json` por versão:** se o celular renomear uma fita que o iPad
   ainda não importou, o registro original (`isNew: true`) não é sobrescrito.
-- **Snapshot:** o iPad regrava `snapshot/manifest` sempre que algo muda. O
+- **Snapshot:** o iPad regrava `snapshot/manifest` sempre que algo muda
+  (confere um hash do conteúdo a cada rodada, então nada sobe à toa) e logo
+  depois de terminar cada transcrição. O
   celular baixa a cada sincronização e só aplica se `generatedAt` for maior que
   o último que recebeu.
 

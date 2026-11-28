@@ -39,7 +39,6 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import com.tatarana.justpencilit.data.NotebookColor
 import com.tatarana.justpencilit.sync.PairingInfo
-import com.tatarana.justpencilit.sync.SYNC_PROTOCOL_VERSION
 import com.tatarana.justpencilit.sync.SyncStatus
 import com.tatarana.justpencilit.ui.components.MangaPanel
 import com.tatarana.justpencilit.ui.theme.Paper
@@ -50,6 +49,7 @@ import java.util.Date
 @Composable
 fun PairingScreen(
     onBack: () -> Unit,
+    onOpenAbout: () -> Unit,
     viewModel: PairingViewModel = viewModel(factory = PairingViewModel.Factory),
 ) {
     val info by viewModel.info.collectAsStateWithLifecycle()
@@ -85,10 +85,9 @@ fun PairingScreen(
                 NotPaired(attempt, onCode = viewModel::submit, onScanFailed = viewModel::scanFailed)
             }
 
-            Text(
-                "Protocolo de sincronização v$SYNC_PROTOCOL_VERSION",
-                style = MaterialTheme.typography.labelSmall,
-            )
+            TextButton(onClick = onOpenAbout, modifier = Modifier.fillMaxWidth()) {
+                Text("Sobre a Caderneta e privacidade")
+            }
         }
     }
 }

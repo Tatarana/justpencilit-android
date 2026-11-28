@@ -12,3 +12,9 @@
 *.aab
 *.jks
 *.keystore
+
+# Senhas da assinatura de release (docs/RELEASE.md)
+keystore.properties
+
+# Cache do compilador Kotlin
+.kotlin/

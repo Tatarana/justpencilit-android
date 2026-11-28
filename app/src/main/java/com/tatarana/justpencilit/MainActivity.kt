@@ -20,6 +20,7 @@ import androidx.navigation.navArgument
 import com.tatarana.justpencilit.ui.fitoteca.FitotecaScreen
 import com.tatarana.justpencilit.ui.memo.MemoDetailScreen
 import com.tatarana.justpencilit.ui.memo.MemoDetailViewModel
+import com.tatarana.justpencilit.ui.about.AboutScreen
 import com.tatarana.justpencilit.ui.pairing.PairingScreen
 import com.tatarana.justpencilit.ui.theme.JustPencilItTheme
 
@@ -67,6 +68,7 @@ private object Routes {
     const val FITOTECA = "fitoteca"
     const val MEMO = "memo/{${MemoDetailViewModel.ARG_MEMO_ID}}"
     const val PAIRING = "pareamento"
+    const val ABOUT = "sobre"
     fun memo(id: String) = "memo/$id"
 }
 
@@ -95,7 +97,10 @@ private fun AppNavHost(recordRequested: Boolean, onRecordRequestConsumed: () -> 
             MemoDetailScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.PAIRING) {
-            PairingScreen(onBack = { nav.popBackStack() })
+            PairingScreen(onBack = { nav.popBackStack() }, onOpenAbout = { nav.navigate(Routes.ABOUT) })
+        }
+        composable(Routes.ABOUT) {
+            AboutScreen(onBack = { nav.popBackStack() })
         }
     }
 }
